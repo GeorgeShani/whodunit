@@ -44,6 +44,9 @@ An agent receiving this document should be able to understand:
 
 This document should be treated as the project's primary source of truth unless a newer architectural decision explicitly overrides part of it.
 
+**Override (2026-11-20, George):** the game uses Postgres (Supabase) for `closed_games` (the permanent accusation record, #39) and `saved_games` (the latest signed token for a game in progress). There is still no auth and no player accounts. See `docs/OPERATIONS.md`.
+
+
 ---
 
 # 1. Product Overview
@@ -305,24 +308,18 @@ Characteristics:
 - Manipulative
 - Emotionally controlled
 
-For the first canonical case:
-
-Victoria is the murderer.
-
-She knows:
-
-- She killed Blackwood.
-- She used the candlestick.
-- Gregory may have seen her.
-- A burned letter could reveal her motive.
+The identity of the murderer, the weapon and the motive for this case are not
+recorded in this document. They live only in the server-only
+`CASE_SOLUTION_BLACKWOOD` environment variable, and in a local gitignored
+`cases/blackwood/solution.json` for authoring and tests.
 
 Primary goal:
 
-Avoid being exposed.
+Protect her position and her secrets.
 
 Secondary goal:
 
-Redirect suspicion toward another suspect.
+Steer attention toward someone else if suspicion falls on her.
 
 ---
 

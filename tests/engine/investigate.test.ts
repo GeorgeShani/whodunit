@@ -33,8 +33,8 @@ describe("searchLocation (engine)", () => {
       c.locations.map((l) => [l.id, searchLocation(c, g, l.id).newlyFound.map((e) => e.id).sort()]),
     );
     expect(found).toEqual({
-      library: ["silver-candlestick"], // not initiallyAvailable: found by searching the library
-      hall: ["muddy-footprint"],
+      library: ["fireplace-poker", "silver-candlestick"], // not initiallyAvailable: found by searching the library
+      hall: ["letter-opener", "muddy-footprint"],
       "dining-room": ["burned-letter", "library-key"],
       garden: [],
       kitchen: [],
@@ -70,7 +70,7 @@ describe("handleInvestigate / POST /api/investigate", () => {
     expect(r.status).toBe(200);
     expect(r.body.found.map((f) => f.id).sort()).toEqual(["burned-letter", "library-key"]);
     for (const f of r.body.found) {
-      expect(Object.keys(f).every((k) => ["id", "name", "description", "kind", "image", "icon", "discoveryLine"].includes(k))).toBe(true);
+      expect(Object.keys(f).every((k) => ["id", "name", "description", "kind", "locationId", "image", "icon", "discoveryLine", "weapon", "features"].includes(k))).toBe(true);
       expect(f.discoveryLine).toBeTruthy();
     }
     expect(r.body.searchedLocationIds).toEqual(["dining-room"]);

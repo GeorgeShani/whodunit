@@ -112,7 +112,7 @@ describe("E2 grading", () => {
       expect(r.body.ending!.beats.some((b) => b.section === "remark")).toBe(false);
       expect(JSON.stringify(r.body)).not.toContain(PLACEHOLDER);
     }
-    const authored = c.endings!.wrong[sol().murdererId]!.map((l) => `wrong:${l.text}`);
+    const authored = c.endings!.wrong![sol().murdererId]!.map((l) => `wrong:${l.text}`);
     expect(texts(sloppy.body).slice(0, authored.length)).toEqual(authored);
     expect(texts(sloppy.body)).toEqual(texts(clean.body));
   });
@@ -123,7 +123,7 @@ describe("E2 grading", () => {
     const extra = [...cleanWin().keyEvidenceIds, redHerring()];
     const right = await accuse({ ...cleanWin(), motiveId: wrongMotive, keyEvidenceIds: extra });
     const wrong = await accuse({ ...cleanWin(), murdererId: innocent, motiveId: wrongMotive, keyEvidenceIds: extra });
-    const ENDING_FIELDS = new Set(["ending", "evidence", "stateToken", "accusation", "progress"]);
+    const ENDING_FIELDS = new Set(["ending", "evidence", "stateToken", "accusation", "progress", "gameId", "saveVersion", "offline"]);
     const shape = (b: Record<string, unknown>) => Object.fromEntries(Object.entries(b).filter(([k]) => !ENDING_FIELDS.has(k)));
     expect(right.status).toBe(wrong.status);
     expect(shape(right.body as never)).toEqual(shape(wrong.body as never));

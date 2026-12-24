@@ -5,6 +5,7 @@
  * accomplice with an accompliceAct.
  */
 import { existsSync, readFileSync } from "node:fs";
+import { hasLocalOrEnvSolution } from "../helpers/has-solution";
 import { beforeAll, describe, expect, it } from "vitest";
 import { compileForbiddenPhrase, findForbiddenPhrase, forbiddenStateOf, isPhraseLive } from "@/ai/forbidden-phrases";
 import { checkReply } from "@/ai/guard";
@@ -17,6 +18,7 @@ import { accompliceView, coreGuiltSecretIds, derivedCoreGuilt, guiltProfile, gui
 import { createInitialGameState } from "@/engine/game-state";
 import { ForbiddenPhraseSchema } from "@/engine/types";
 
+describe.skipIf(!hasLocalOrEnvSolution("blackwood"))("Blackwood accomplice guard", () => {
 let bw: LoadedCase;
 beforeAll(async () => {
   bw = await loadCase("blackwood");
@@ -153,6 +155,8 @@ describe("DX7: unlessRevealed as an array, unlessBroken", () => {
   });
 });
 
+});
+
 const SOL = "cases/tallyho/solution.json";
 const sol = existsSync(SOL) ? JSON.parse(readFileSync(SOL, "utf8")) : {};
 const READY = typeof sol.accompliceId === "string" && !!sol.accompliceAct;
@@ -200,7 +204,7 @@ describe.skipIf(!READY)("Tallyho: the stager's guilt (draft data, real lines)", 
 
   it.each([
     ["ottilie", "The Captain started the Cheer-Box and threw the junction switch."],
-    ["ottilie", "Captain Bilge played the cheer from the chartroom."],
+    ["ottilie", "The Captain played the recorded cheer from the chartroom."],
     ["percy", "The skipper threw the switch, I'd stake my life on it."],
   ])("E8 for the accomplice: an innocent (%s) can't state the act as fact: %s", (who, line) => {
     expect(checkReply({ dialogue: line, admits: [] }, turn(who, true))?.reason).toBe("over_claim");
