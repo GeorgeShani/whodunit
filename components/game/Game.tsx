@@ -21,7 +21,7 @@ import { confrontDownLine, displayNameOf, downLineFor, parseUnavailable, retryOf
 import { parsePublicConfrontLines, parsePublicReply, type PublicConfrontLine, type PublicReply } from "@/ai/public-reply";
 import { getAudio, registerCaseAudio } from "@/components/effects/audio";
 import { bedForScreen, bedFadeMs, heartbeatFor } from "@/components/effects/audio-scenes";
-import { inSetting } from "@/engine/presentation";
+import { inSetting, type PublicSetting } from "@/engine/presentation";
 import { CasePresentation } from "./CasePresentation";
 import { replySfx } from "@/components/effects/emotion-map";
 import { InvestigateScreen } from "@/components/investigate/InvestigateScreen";
@@ -92,8 +92,8 @@ interface InterrogateResult {
 }
 
 /** Talk to the server. Any network/shape failure degrades to the in-character fallback. */
-async function interrogate(req: InterrogateRequest, seed: number, name: string): Promise<InterrogateResult> {
-  const busy = (): InterrogateResult => ({ response: createFallbackCharacterResponse({ seed }), unavailable: unavailableLine("busy", name, seed) });
+async function interrogate(req: InterrogateRequest, seed: number, name: string, setting?: PublicSetting): Promise<InterrogateResult> {
+  const busy = (): InterrogateResult => ({ response: createFallbackCharacterResponse({ seed }), unavailable: unavailableLine("busy", name, seed, undefined, setting) });
   try {
     const res = await timedFetch("/api/interrogate", {
       method: "POST",
@@ -178,9 +178,9 @@ async function accuse(req: AccuseRequest): Promise<AccuseResponseBody & { ahead?
 /** POST /api/confront. Failures come back as an in-character line. */
 type ConfrontResult = ConfrontResponseBody & { ahead?: CabinetAhead; offer?: "again" | "wait" | "none"; waitSeconds?: number; replay?: PublicConfrontLine[] };
 
-async function confront(req: ConfrontRequest, names: [string, string]): Promise<ConfrontResult> {
+async function confront(req: ConfrontRequest, names: [string, string], setting?: PublicSetting): Promise<ConfrontResult> {
   const busy = (): ConfrontResult => {
-    const line = confrontDownLine("busy", names[0], names[1]);
+    const line = confrontDownLine("busy", names[0], names[1], setting);
     return { lines: [], line, unavailable: { kind: "busy", line } };
   };
   try {
@@ -550,6 +550,7 @@ function GameMain({
           },
           turn,
           displayNameOf(view.suspects.find((s) => s.id === characterId)),
+          view.setting,
         );
         if (ahead) {
           loadAhead.current(ahead);
@@ -578,7 +579,7 @@ function GameMain({
             // #49: this question was already answered (a double tap, a lost reply): show that answer, nothing to ask again.
             push(characterId, { speaker: "character", text: replay.dialogue, ...(replay.action ? { action: replay.action } : {}) });
             setEmotions((e) => ({ ...e, [characterId]: replay.emotion }));
-          } else push(characterId, { speaker: "narrator", text: downLineFor(down, isRetry) });
+          } else push(characterId, { speaker: "narrator", text: downLineFor(down, isRetry, view.setting) });
           if (offer !== "none") {
             setRetry({
               logKey: characterId,
@@ -635,7 +636,7 @@ function GameMain({
       })();
       return true;
     },
-    [caseId, conversations, push, resetProgress, applyProgress, view.suspects, rememberGame],
+    [caseId, conversations, push, resetProgress, applyProgress, view.suspects, view.setting, rememberGame],
   );
 
   /** One confrontation exchange: the detective questions `addressedId` in front of the other; both reply (server decides everything). */
@@ -657,7 +658,7 @@ function GameMain({
           question,
           ...(item ? (item.kind === "evidence" ? { presentedEvidenceId: item.id } : { presentedTestimonyId: item.id }) : {}),
           ...(stateToken.current ? { stateToken: stateToken.current } : {}),
-        }, [addressedName, view.suspects.find((s) => s.id === partnerId)?.name ?? partnerId]);
+        }, [addressedName, view.suspects.find((s) => s.id === partnerId)?.name ?? partnerId], view.setting);
         if (r.ahead) {
           loadAhead.current(r.ahead);
           push(logKey, { speaker: "narrator", text: r.ahead.notice });
@@ -682,7 +683,7 @@ function GameMain({
               push(logKey, { speaker: "character", speakerName: l.characterName, text: l.response.dialogue, ...(l.response.action ? { action: l.response.action } : {}) });
               setEmotions((e) => ({ ...e, [l.characterId]: l.response.emotion }));
             }
-          } else push(logKey, { speaker: "narrator", text: downLineFor(r.unavailable, isRetry) });
+          } else push(logKey, { speaker: "narrator", text: downLineFor(r.unavailable, isRetry, view.setting) });
           if (r.offer !== "none") {
             setRetry({ logKey, run: () => onConfrontAskRef.current(addressedId, question, item, true), ...(r.offer === "wait" && r.waitSeconds ? { until: Date.now() + r.waitSeconds * 1000 } : {}) });
             setNow(Date.now());
@@ -744,7 +745,7 @@ function GameMain({
       })();
       return true;
     },
-    [caseId, confrontPair, push, resetProgress, applyProgress, view.suspects, rememberGame],
+    [caseId, confrontPair, push, resetProgress, applyProgress, view.suspects, view.setting, rememberGame],
   );
 
 

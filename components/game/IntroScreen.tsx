@@ -8,7 +8,7 @@ import { CTA_BAR } from "./cta-bar";
 export function IntroScreen({ view, onContinue }: { view: PublicCaseView; onContinue: () => void }) {
   const foundIn = view.locations.find((l) => l.id === view.victim.foundAtLocationId)?.name;
   return (
-    <main className="flex min-h-0 flex-1 flex-col bg-[repeating-linear-gradient(45deg,#2a1650_0_24px,var(--backdrop)_24px_48px)]">
+    <main className="flex min-h-0 flex-1 flex-col bg-[repeating-linear-gradient(45deg,var(--stripe)_0_24px,var(--backdrop)_24px_48px)]">
       <div className="screen-scroll flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-6 px-6 pb-6 pt-16">
       <motion.h1
         data-autofocus

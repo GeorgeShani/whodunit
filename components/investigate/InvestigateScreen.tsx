@@ -45,7 +45,7 @@ export function InvestigateScreen({
   return (
     <main
       className={`screen-scroll ${HUD_CLEAR_BOTTOM} flex min-h-0 flex-1 flex-col items-center gap-5 px-4 pt-3 sm:gap-6 sm:px-6 sm:pt-8 ${
-        backdrop ? "bg-backdrop bg-cover bg-center" : "bg-[radial-gradient(circle_at_top,#3b1d6e_0%,var(--backdrop)_70%)]"
+        backdrop ? "bg-backdrop bg-cover bg-center" : "bg-[radial-gradient(circle_at_top,var(--stage)_0%,var(--backdrop)_70%)]"
       }`}
       style={backdropStyle(backdrop)}
     >

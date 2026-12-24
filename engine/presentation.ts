@@ -168,10 +168,27 @@ export function contrastFailures(p: Palette): { fg: PaletteToken; bg: PaletteTok
 }
 
 /** CSS custom properties for a theme's overrides (only the tokens the case sets; the rest inherit app/globals.css). */
+/** Mix two #rgb/#rrggbb colours; `t` is 0..1 toward `to`. */
+function mixHex(from: string, to: string, t: number): string {
+  const parse = (h: string) => {
+    const x = h.length === 4 ? h.replace(/^#(.)(.)(.)$/, "#$1$1$2$2$3$3") : h;
+    return [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16));
+  };
+  const a = parse(from);
+  const b = parse(to);
+  return `#${a.map((v, i) => Math.round(v + (b[i]! - v) * t).toString(16).padStart(2, "0")).join("")}`;
+}
+
 export function themeStyle(t: Theme | undefined): Record<string, string> {
   const out: Record<string, string> = Object.fromEntries(Object.entries(t?.palette ?? {}).map(([k, v]) => [`--${k}`, v]));
   // The page colour behind the stage (safe areas) follows the backdrop.
-  if (t?.palette?.backdrop) out["--background"] = t.palette.backdrop;
+  if (t?.palette?.backdrop) {
+    out["--background"] = t.palette.backdrop;
+    // Leftover hard-coded washes (#2a1650 / #3b1d6e) follow the case backdrop so a second case is not purple.
+    // A case with no backdrop keeps the :root defaults, so the first case looks the same.
+    out["--stripe"] = mixHex(t.palette.backdrop, "#ffffff", 0.14);
+    out["--stage"] = mixHex(t.palette.backdrop, "#ffffff", 0.2);
+  }
   return out;
 }
 

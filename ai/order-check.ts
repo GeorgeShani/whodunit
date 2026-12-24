@@ -148,6 +148,33 @@ export const orderRule = (cfg: OrderConfig): string =>
     ? ORDER_RULE
     : "Say WHEN you did something with the clock time from WHAT YOU KNOW, or tie it to ONE landmark from THE EVENING IN ORDER exactly as it is listed there. Never invent a stretch of time between two landmarks and never put an event before one that comes first in that list.";
 
+/** Default retry-note examples (the first case's landmarks). Kept exact when the case uses the default list. */
+export const DEFAULT_VAGUE_RELATIVE = "a couple of minutes after the candles";
+export const DEFAULT_VAGUE_BEFORE = "before the lights went out";
+
+/** Event-free examples, for a case that turns landmarks off (`orderLandmarks: []`) or a speaker who knows none. */
+export const NEUTRAL_VAGUE_RELATIVE = "a few minutes after that";
+export const NEUTRAL_VAGUE_BEFORE = "later that evening";
+
+/**
+ * Vague time examples for retry notes: the case's own landmark labels, or the first-case wording.
+ * With the speaker's context, a case with its own landmarks names only landmarks THAT speaker knows (as THE EVENING IN
+ * ORDER does), so the retry note never suggests an event the speaker cannot know; event-free wording when they know none.
+ * The default list keeps its exact wording either way, so the first case is unchanged.
+ */
+export function vagueTimeExamples(cfg: OrderConfig, ctx?: CharacterContext): { relative: string; vague: string } {
+  if (cfg === DEFAULT_ORDER) {
+    return { relative: DEFAULT_VAGUE_RELATIVE, vague: DEFAULT_VAGUE_BEFORE };
+  }
+  const pool: readonly { label: string }[] = ctx ? landmarksOf(ctx, cfg) : cfg.landmarks;
+  if (pool.length < 1) {
+    return { relative: NEUTRAL_VAGUE_RELATIVE, vague: NEUTRAL_VAGUE_BEFORE };
+  }
+  const a = pool[0]!.label;
+  const b = (pool[1] ?? pool[0]!).label;
+  return { relative: `a couple of minutes after ${a}`, vague: `before ${b}` };
+}
+
 interface Mention {
   def: LandmarkDef;
   start: number;

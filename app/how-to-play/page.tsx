@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function HowToPlayPage() {
   const manual = getManual();
   return (
-    <main className="screen-scroll h-dvh bg-[repeating-linear-gradient(45deg,#2a1650_0_24px,var(--backdrop)_24px_48px)] px-3 py-6 sm:px-6 sm:py-10" data-how-to-play-page>
+    <main className="screen-scroll h-dvh bg-[repeating-linear-gradient(45deg,var(--stripe)_0_24px,var(--backdrop)_24px_48px)] px-3 py-6 sm:px-6 sm:py-10" data-how-to-play-page>
       <div className="mx-auto max-w-3xl space-y-4">
         <div className="flex items-center justify-between gap-3 pe-14">
           <Link

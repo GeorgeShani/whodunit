@@ -7,6 +7,8 @@
  * Tone: period and in-fiction (a storm, a telephone line, a hesitating suspect), never "AI", "error" or "server",
  * and never an accusation that anything is broken. "busy" is a moment's hesitation; "quiet" is a longer lull.
  */
+import { fillSetting, inSetting, type PublicSetting } from "@/engine/presentation";
+
 export type ModelDownKind = "busy" | "quiet";
 /**
  * Why no reply came: the model hesitated ("busy") or is out for a while ("quiet"), the per-player rate limit
@@ -56,14 +58,26 @@ const QUIET: readonly LineFn[] = [
 ];
 
 /** The in-fiction line for an unavailable model. `seed` picks a variant deterministically. */
-export function modelDownLine(kind: ModelDownKind, characterName: string, seed = 0, pronouns: CharacterPronouns = THEY): string {
+export function modelDownLine(
+  kind: ModelDownKind,
+  characterName: string,
+  seed = 0,
+  pronouns: CharacterPronouns = THEY,
+  setting?: PublicSetting,
+): string {
   const list = kind === "quiet" ? QUIET : BUSY;
   const name = characterName.trim() || "They";
-  return list[Math.abs(Math.trunc(seed)) % list.length](name, pronouns);
+  return inSetting(list[Math.abs(Math.trunc(seed)) % list.length](name, pronouns), setting);
 }
 
-export function unavailable(kind: ModelDownKind, characterName: string, seed = 0, pronouns: CharacterPronouns = THEY): Unavailable {
-  return { kind, line: modelDownLine(kind, characterName, seed, pronouns) };
+export function unavailable(
+  kind: ModelDownKind,
+  characterName: string,
+  seed = 0,
+  pronouns: CharacterPronouns = THEY,
+  setting?: PublicSetting,
+): Unavailable {
+  return { kind, line: modelDownLine(kind, characterName, seed, pronouns, setting) };
 }
 
 const minutes = (seconds: number) => {
@@ -104,23 +118,36 @@ export function parseUnavailable(u: unknown): Unavailable | null {
 }
 
 /** The narrator line to show for an `unavailable` reply; a repeated "busy"/"quiet" gets the shorter follow-up. */
-export function downLineFor(u: Unavailable, isRetry: boolean): string {
-  return isRetry && (u.kind === "busy" || u.kind === "quiet") ? stillDownLine(u.kind) : u.line;
+export function downLineFor(u: Unavailable, isRetry: boolean, setting?: PublicSetting): string {
+  return isRetry && (u.kind === "busy" || u.kind === "quiet") ? stillDownLine(u.kind, setting) : u.line;
 }
 
 /** Shown instead of repeating the first line when the player has asked again and it still did not go through. */
-export function stillDownLine(kind: ModelDownKind): string {
+export function stillDownLine(kind: ModelDownKind, setting?: PublicSetting): string {
   return kind === "quiet"
-    ? "The line is still dead. The notebook and the rooms of the house are better company for now, detective."
+    ? inSetting(
+        "The line is still dead. The notebook and the rooms of the house are better company for now, detective.",
+        setting,
+      )
     : "Still nothing. Perhaps a little longer, detective.";
 }
 
 /** Confrontations are two voices at once, so the line is about the pair. */
-export function confrontDownLine(kind: ModelDownKind, a: string, b: string): string {
+export function confrontDownLine(kind: ModelDownKind, a: string, b: string, setting?: PublicSetting): string {
   const names = `${a.trim() || "They"} and ${b.trim() || "They"}`;
-  return kind === "quiet"
-    ? `The telephone line is down for the night and ${names} will say nothing more just now. Search the rooms, check your notebook, or make your accusation; they will talk when the line is mended.`
-    : `Thunder rolls through the hall and ${names} both lose the thread. Nobody caught a word. Put it to them again, detective.`;
+  if (kind === "quiet") {
+    return inSetting(
+      `The telephone line is down for the night and ${names} will say nothing more just now. Search the rooms, check your notebook, or make your accusation; they will talk when the line is mended.`,
+      setting,
+    );
+  }
+  const hall = `Thunder rolls through the hall and ${names} both lose the thread. Nobody caught a word. Put it to them again, detective.`;
+  return setting
+    ? fillSetting(
+        `Thunder rolls through {site} and ${names} both lose the thread. Nobody caught a word. Put it to them again, detective.`,
+        setting,
+      )
+    : hall;
 }
 
 /**
