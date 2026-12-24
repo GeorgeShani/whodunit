@@ -2,7 +2,7 @@
  * Case-split step 3: the private mirror root for tests that copy cases/blackwood into a temp dir (a temp cases dir
  * never resolves the mirror itself). Undefined when no mirror is available, so the copy loads as a plain folder.
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { DEFAULT_CASES_DIR } from "@/engine/case-loader";
 import { resolvePrivateRoot } from "@/engine/case-private";
@@ -50,4 +50,16 @@ export async function importFromMirror(rel: string): Promise<boolean> {
   const { pathToFileURL } = await import("node:url");
   await import(/* @vite-ignore */ pathToFileURL(file).href);
   return true;
+}
+
+/**
+ * Read a JSON data file from the private mirror (#131). Missing mirror: throws with the CASE_DATA_DIR fix, unless the
+ * local escape hatch is set, in which case fallback is returned (the suite is excluded or skipped then).
+ */
+export function mirrorJson<T>(rel: string, fallback: T): T {
+  const root = requireBlackwoodMirror(rel);
+  if (!root) return fallback;
+  const file = path.join(root, rel);
+  if (!existsSync(file)) throw new Error(rel + " is missing from the private mirror at " + root + ". Fix: bump case-data.lock to a mirror commit that has it, or set CASE_DATA_DIR to an up-to-date checkout.");
+  return JSON.parse(readFileSync(file, "utf8")) as T;
 }

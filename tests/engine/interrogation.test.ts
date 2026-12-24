@@ -61,12 +61,14 @@ describe("planTurn", () => {
 
   it("the murderer's confession is core guilt: never revealed, even with all three clues, stress 100 and its prerequisites", () => {
     const g = createInitialGameState(c);
-    const v = g.characters.victoria;
+    // #131: the suspect under test is read from the loaded solution, not named here.
+    const who = c.solution.murdererId;
+    const v = g.characters[who];
     v.stress = 100;
-    v.evidenceShownIds = ["silver-candlestick", "library-key", "burned-letter"];
-    for (const id of coreGuiltSecretIds(c)) expect(planTurn(c, g, "victoria").revealSecretId).not.toBe(id);
-    v.revealedSecretIds = ["s-victoria-left-dining", "s-victoria-new-will"];
-    expect(planTurn(c, g, "victoria").revealSecretId).toBeNull();
+    v.evidenceShownIds = c.evidence.map((e) => e.id);
+    for (const id of coreGuiltSecretIds(c)) expect(planTurn(c, g, who).revealSecretId).not.toBe(id);
+    v.revealedSecretIds = c.characters.find((ch) => ch.id === who)!.secrets.filter((s) => !coreGuiltSecretIds(c).has(s.id)).map((s) => s.id);
+    expect(planTurn(c, g, who).revealSecretId).toBeNull();
   });
 });
 

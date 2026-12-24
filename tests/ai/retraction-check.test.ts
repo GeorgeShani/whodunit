@@ -13,7 +13,8 @@ beforeAll(async () => {
   hl = await loadCase("harbor-light", FIXTURES_DIR);
 });
 const R = ["s-victoria-new-will", "s-victoria-left-dining"];
-const v = (line: string, revealed = R) => findRetraction(line, c, "victoria", revealed, guiltProfile(c));
+// #131: the speaker is read from the loaded solution, not named here.
+const v = (line: string, revealed = R) => findRetraction(line, c, c.solution.murdererId, revealed, guiltProfile(c));
 
 describe("findRetraction (#48)", () => {
   it("catches the Gremlin breakdown line after new-will was revealed", () => {

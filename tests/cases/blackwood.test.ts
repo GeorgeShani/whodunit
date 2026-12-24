@@ -9,11 +9,15 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { loadCase, validateCase } from "@/engine/case-loader";
 import type { LoadedCase } from "@/engine/case-schema";
 import { coreGuiltFactIds, coreGuiltSecretIds } from "@/engine/core-guilt";
+import { mirrorJson } from "../helpers/mirror";
 import { knowledgeGate } from "@/engine/knowledge-gate";
 import { shouldRevealSecret } from "@/engine/secrets";
 import { isLieBroken } from "@/engine/testimony";
 import { gameMinutes } from "@/engine/time";
 import type { Character, TimelineEntry } from "@/engine/types";
+
+// #131 (Gremlin r21): these knowledge lists tie suspects to the murder facts, so they live in the private mirror.
+const KNOWLEDGE_LISTS = mirrorJson<Record<"mustNotKnow" | "SENSITIVE" | "SAFE_IN_WINDOW", Record<string, string[]>>>("tests/data/blackwood-knowledge-lists.json", { mustNotKnow: {}, SENSITIVE: {}, SAFE_IN_WINDOW: {} });
 
 let c: LoadedCase;
 let toMin: (t: string) => number;
@@ -184,12 +188,7 @@ describe("Blackwood knowledge boundaries", () => {
     }
   });
 
-  const mustNotKnow: Record<string, string[]> = {
-    victoria: ["ev-gregory-sees-victoria", "ev-gregory-enters-hall", "ev-gregory-hears-thud", "ev-reginald-overhears", "ev-archibald-phone", "ev-reginald-hears-phone", "ev-pantry-exchange", "f-reginald-theft"],
-    archibald: ["ev-victoria-alone", "ev-victoria-admitted", "ev-murder", "ev-victoria-locks-door", "ev-letter-burned", "ev-key-hidden", "ev-victoria-argument", "f-new-will", "f-reginald-theft"],
-    reginald: ["ev-murder", "ev-victoria-alone", "ev-victoria-locks-door", "ev-key-hidden", "ev-letter-burned", "ev-archibald-phone", "f-new-will", "ev-alibi-pact"],
-    gregory: ["ev-murder", "ev-key-hidden", "ev-letter-burned", "ev-archibald-threat", "ev-victoria-argument", "f-new-will", "ev-body-discovered"],
-  };
+  const mustNotKnow: Record<string, string[]> = KNOWLEDGE_LISTS.mustNotKnow;
   it.each(Object.entries(mustNotKnow))("%s holds no knowledge they could not have", (cid, forbidden) => {
     const known = new Set(byId(cid).knownFactIds);
     for (const id of forbidden) {
@@ -199,7 +198,7 @@ describe("Blackwood knowledge boundaries", () => {
   });
 
   it("only the murderer knows the murder, the hidden key and the burned letter", () => {
-    for (const id of ["ev-murder", "ev-key-hidden", "ev-letter-burned", "ev-victoria-takes-letter"]) {
+    for (const id of KNOWLEDGE_LISTS.mustNotKnow.archibald.filter((id) => KNOWLEDGE_LISTS.mustNotKnow.reginald.includes(id) && KNOWLEDGE_LISTS.mustNotKnow.gregory.includes(id))) {
       expect(c.characters.filter((ch) => ch.knownFactIds.includes(id)).map((ch) => ch.id), id).toEqual([c.solution.murdererId]);
     }
   });
@@ -284,36 +283,9 @@ describe("Blackwood characters: relationships, beliefs and secrets", () => {
  */
 describe("Blackwood knowledge gating (QA #6, #7)", () => {
   /** Known facts that would give a secret away or contradict a lie if the model saw them unguarded. */
-  const SENSITIVE: Record<string, string[]> = {
-    victoria: [
-      "ev-murder", "ev-victoria-admitted", "ev-victoria-takes-letter", "ev-victoria-locks-door", "ev-victoria-alone",
-      "ev-key-hidden", "ev-letter-burned", "ev-archibald-leaves-dining", "ev-archibald-returns", "ev-alibi-pact",
-      "ev-victoria-argument", "f-new-will", "f-inheritance-motive", "f-letter-accuses-butler",
-      "loc-victoria-2050", "loc-victoria-2054", "ev-victoria-passes-reginald",
-      ...["13", "14", "15", "16", "17", "18", "19", "20", "21", "22"].map((m) => `loc-victoria-21${m}`),
-    ],
-    archibald: [
-      "f-archibald-embezzlement", "ev-archibald-threat", "loc-archibald-2040", "ev-archibald-leaves-dining", "ev-archibald-phone",
-      "ev-archibald-notices-pantry", "ev-pantry-exchange", "ev-archibald-returns", "ev-alibi-pact",
-      ...["13", "14", "15", "16", "17", "18", "19", "20", "21", "22"].map((m) => `loc-archibald-21${m}`),
-    ],
-    reginald: [
-      "f-reginald-theft", "ev-reginald-hears-phone", "ev-pantry-exchange", "ev-reginald-overhears", "loc-reginald-2054",
-      ...["14", "15", "16", "17", "18", "19", "20", "21", "22"].map((m) => `loc-reginald-21${m}`),
-    ],
-    gregory: [
-      "ev-gregory-enters-hall", "ev-gregory-hears-thud", "ev-gregory-sees-victoria", "ev-victoria-locks-door",
-      "f-footprint-gregory", "f-no-mud-beyond-alcove",
-      ...["14", "15", "16", "17", "18", "19", "20", "21", "22"].map((m) => `loc-gregory-21${m}`),
-    ],
-  };
+  const SENSITIVE: Record<string, string[]> = KNOWLEDGE_LISTS.SENSITIVE;
   /** Known, character-involving entries inside the blackout window (21:13-21:22) that are safe to show: they match the cover story. */
-  const SAFE_IN_WINDOW: Record<string, string[]> = {
-    victoria: [],
-    archibald: [],
-    reginald: ["loc-reginald-2113", "ev-lord-relocks"],
-    gregory: ["loc-gregory-2113"],
-  };
+  const SAFE_IN_WINDOW: Record<string, string[]> = KNOWLEDGE_LISTS.SAFE_IN_WINDOW;
   /** Facts gated for this character: own secrets' relatedFactIds, own lies' aboutFactId, or hiddenUntil naming an own secret/lie. */
   const covered = (ch: Character) => {
     const own = new Set([...ch.secrets.map((s) => s.id), ...ch.intendedLies.map((l) => l.id)]);

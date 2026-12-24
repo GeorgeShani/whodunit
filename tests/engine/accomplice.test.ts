@@ -82,7 +82,7 @@ describe("G1 strict grading (gradeAccusation)", () => {
     expect(won(two, { accompliceId: null })).toBe(false);
     expect(won(two, {})).toBe(false);
     expect(won(two, { accompliceId: "gregory" })).toBe(false);
-    expect(won(two, { murdererId: "reginald", accompliceId: "victoria" })).toBe(false);
+    expect(won(two, { murdererId: "reginald", accompliceId: WIN.murdererId })).toBe(false);
     expect(gradeAccusation(two.solution, { ...WIN, accompliceId: null }).accompliceCorrect).toBe(false);
     // Every other single-field mutation of the winning accusation still loses with the helper right.
     expect(won(two, { accompliceId: "reginald", weaponId: "burned-letter" })).toBe(false);
@@ -132,8 +132,8 @@ describe("G1 accuse route", () => {
     const t2 = token(two);
     await accuse(two, { ...WIN, accompliceId: null }, { closed: repo, stateToken: t2 });
     expect([...repo.rows.values()].map((r) => [r.outcome, r.accusedId, r.accompliceId])).toEqual([
-      ["won", "victoria", "reginald"],
-      ["lost", "victoria", null],
+      ["won", WIN.murdererId, "reginald"],
+      ["lost", WIN.murdererId, null],
     ]);
   });
 

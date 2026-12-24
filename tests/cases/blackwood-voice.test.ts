@@ -167,8 +167,9 @@ describe("blackwood voice pools (#52): safety", () => {
     }
   });
 
-  it("Victoria's actions never use the handkerchief (a core-guilt object) or the accepted library/fireplace tells", () => {
-    for (const t of chars.victoria.voice.actions) expect(t, t).not.toMatch(/handkerchief|library|fireplace|\brings?\b/i);
+  it("the actions of the suspect the loaded solution names never use the handkerchief or the accepted library/fireplace tells (#131)", async () => {
+    const who = (await loadCase("blackwood")).solution.murdererId as Who;
+    for (const t of chars[who].voice.actions) expect(t, t).not.toMatch(/handkerchief|library|fireplace|\brings?\b/i);
   });
 
   it("Gregory never looks at Victoria or the hall door in his actions", () => {
