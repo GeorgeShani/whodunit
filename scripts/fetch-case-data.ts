@@ -15,8 +15,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { LOCK_FILE, missingSplitCases, parseLock, readSplitList } from "../engine/case-data-split";
@@ -25,6 +24,39 @@ export const CASE_DATA_REPO = "GeorgeShani/whodunit-cases";
 export const TOKEN_ENV = "CASE_DATA_TOKEN";
 export const OUT_DIR = ".case-data";
 export const SHA_MARKER = ".case-data-sha";
+export const TMP_PREFIX = ".case-data.tmp-";
+
+/**
+ * Move the unpacked dir into place. Both are inside the project, so this is normally a same-filesystem rename; if the
+ * rename still fails with EXDEV (different filesystems), copy and then remove the source.
+ */
+export function moveIntoPlace(from: string, to: string, rename: (a: string, b: string) => void = renameSync): void {
+  try {
+    rename(from, to);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "EXDEV") throw e;
+    cpSync(from, to, { recursive: true });
+    rmSync(from, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Load .env.local / .env like next dev and next build do, so a CASE_DATA_TOKEN kept in .env.local is seen by
+ * predev / prebuild, which run before Next loads env files. An already-set variable wins. Values are never logged.
+ */
+export async function loadLocalEnv(dir = process.cwd()): Promise<void> {
+  try {
+    const mod = (await import("@next/env")) as { loadEnvConfig?: (d: string, dev: boolean, log: { info: () => void; error: (...a: unknown[]) => void }) => unknown; default?: { loadEnvConfig?: unknown } };
+    const load = mod.loadEnvConfig ?? (mod.default?.loadEnvConfig as typeof mod.loadEnvConfig);
+    // A parent process that already loaded env files (next, vitest) marks __NEXT_PROCESSED_ENV; clear it so this
+    // standalone script still reads the files in its own directory.
+    delete process.env.__NEXT_PROCESSED_ENV;
+    load?.(dir, process.env.NODE_ENV !== "production", { info: () => {}, error: () => {} });
+  } catch {
+    /* @next/env unavailable: use the process environment as is */
+  }
+}
+
 export const MANIFEST_FILE = ".case-data-manifest.json";
 export const CONTINUE_LINE = "[case-data] continuing with public case data (no split cases)";
 
@@ -156,7 +188,8 @@ export async function fetchCaseData(deps: FetchDeps = {}): Promise<FetchResult> 
   }
 
   const url = `https://api.github.com/repos/${CASE_DATA_REPO}/tarball/${sha}`;
-  const tmp = mkdtempSync(path.join(tmpdir(), "case-data-"));
+  // Staged inside the project (gitignored /.case-data.tmp-*/) so the final rename stays on one filesystem.
+  const tmp = mkdtempSync(path.join(root, TMP_PREFIX));
   try {
     log(`[case-data] fetching ${CASE_DATA_REPO} at ${sha}`);
     const res = await fetchFn(url, {
@@ -172,7 +205,7 @@ export async function fetchCaseData(deps: FetchDeps = {}): Promise<FetchResult> 
     writeFileSync(path.join(staged, SHA_MARKER), sha + "\n");
     writeManifest(staged, sha);
     rmSync(out, { recursive: true, force: true });
-    renameSync(staged, out);
+    moveIntoPlace(staged, out);
     log(`[case-data] fetched ${CASE_DATA_REPO} at ${sha} into ${OUT_DIR}/`);
     return finish(true, "fetched", sha, true);
   } catch (e) {
@@ -186,7 +219,7 @@ export async function fetchCaseData(deps: FetchDeps = {}): Promise<FetchResult> 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  fetchCaseData().then((r) => {
+  loadLocalEnv().then(() => fetchCaseData()).then((r) => {
     if (!r.ok) process.exit(1);
   });
 }

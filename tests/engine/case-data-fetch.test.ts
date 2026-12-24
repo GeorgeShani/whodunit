@@ -3,14 +3,15 @@
  * that the fetch never logs the token. The fetch is mocked; no network (tests/setup.ts also blocks it).
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { missingSplitCases, parseLock, parseSplitList } from "@/engine/case-data-split";
 import { loadPlayableCase } from "@/engine/case-loader";
 import { caseDataSources } from "@/lib/case-data-health";
-import { CONTINUE_LINE, fetchCaseData, MANIFEST_FILE, redact, SHA_MARKER, verifyCaseData } from "../../scripts/fetch-case-data";
+import { CONTINUE_LINE, loadLocalEnv, moveIntoPlace, TMP_PREFIX, fetchCaseData, MANIFEST_FILE, redact, SHA_MARKER, verifyCaseData } from "../../scripts/fetch-case-data";
 
 const SHA = "a".repeat(40);
 const temps: string[] = [];
@@ -240,6 +241,95 @@ describe("Gremlin LOW notes: the continuing line and manifest verification", () 
     expect(r).toMatchObject({ ok: true, status: "skipped" });
     expect(existsSync(dir)).toBe(false);
     expect(lines).toContain(CONTINUE_LINE);
+  });
+});
+
+describe("Greptile findings: staging inside the project, EXDEV fallback, .env.local", () => {
+  it("stages the download in a gitignored sibling folder inside the project and cleans it up", async () => {
+    const root = repo([]);
+    const seen: string[] = [];
+    const f = tarballFetch();
+    const wrapped = (async (...a: Parameters<typeof fetch>) => {
+      seen.push(...readdirSync(root).filter((n) => n.startsWith(TMP_PREFIX)));
+      return (f as unknown as (...x: unknown[]) => Promise<Response>)(...a);
+    }) as typeof fetch;
+    const r = await fetchCaseData({ root, env: { CASE_DATA_TOKEN: "x" }, fetchFn: wrapped, warn: vi.fn(), log: vi.fn() });
+    expect(r.status).toBe("fetched");
+    expect(seen).toHaveLength(1);
+    expect(readdirSync(root).filter((n) => n.startsWith(TMP_PREFIX))).toEqual([]);
+    const ignore = readFileSync(".gitignore", "utf8");
+    expect(ignore).toMatch(/^\/\.case-data\.tmp-\*\/$/m);
+    mkdirSync(path.join(root, TMP_PREFIX + "abc"));
+    const { execFileSync } = await import("node:child_process");
+    // git check-ignore uses the repo's .gitignore rules; run it from the repo with the relative pattern.
+    expect(execFileSync("git", ["check-ignore", ".case-data.tmp-abc/"], { encoding: "utf8" }).trim()).toBe(".case-data.tmp-abc/");
+  });
+
+  it("moveIntoPlace falls back to copy plus remove when rename fails with EXDEV, and rethrows other errors", () => {
+    const base = tmp();
+    const from = path.join(base, "from");
+    mkdirSync(path.join(from, "sub"), { recursive: true });
+    writeFileSync(path.join(from, "sub", "a.txt"), "hello\n");
+    const to = path.join(base, "to");
+    const exdev = () => {
+      throw Object.assign(new Error("EXDEV: cross-device link not permitted"), { code: "EXDEV" });
+    };
+    moveIntoPlace(from, to, exdev);
+    expect(readFileSync(path.join(to, "sub", "a.txt"), "utf8")).toBe("hello\n");
+    expect(existsSync(from)).toBe(false);
+    const other = () => {
+      throw Object.assign(new Error("EACCES"), { code: "EACCES" });
+    };
+    expect(() => moveIntoPlace(to, path.join(base, "to2"), other)).toThrow(/EACCES/);
+    expect(existsSync(to)).toBe(true);
+  });
+
+  it("loadLocalEnv reads CASE_DATA_TOKEN from .env.local, lets an exported value win, and logs nothing", async () => {
+    const dir = tmp();
+    const fileToken = "ghp_" + "L".repeat(36);
+    writeFileSync(path.join(dir, ".env.local"), "CASE_DATA_TOKEN=" + fileToken + "\n");
+    const prev = process.env.CASE_DATA_TOKEN;
+    vi.stubEnv("NODE_ENV", "development");
+    const spies = [vi.spyOn(console, "log"), vi.spyOn(console, "info"), vi.spyOn(console, "warn"), vi.spyOn(console, "error")];
+    try {
+      delete process.env.CASE_DATA_TOKEN;
+      await loadLocalEnv(dir);
+      expect(process.env.CASE_DATA_TOKEN).toBe(fileToken);
+      process.env.CASE_DATA_TOKEN = "exported-wins";
+      await loadLocalEnv(dir);
+      expect(process.env.CASE_DATA_TOKEN).toBe("exported-wins");
+      for (const sp of spies) for (const c of sp.mock.calls) expect(c.join(" ")).not.toContain(fileToken);
+    } finally {
+      for (const sp of spies) sp.mockRestore();
+      if (prev === undefined) delete process.env.CASE_DATA_TOKEN;
+      else process.env.CASE_DATA_TOKEN = prev;
+    }
+  });
+
+  it("the CLI picks up a token from .env.local (fetch mocked through a stubbed global fetch)", async () => {
+    const root = repo([]);
+    // Not a real token shape; only checks that the CLI sends whatever .env.local holds.
+    writeFileSync(path.join(root, ".env.local"), "CASE_DATA_TOKEN=local-file-token\n");
+    const { execFileSync } = await import("node:child_process");
+    const script = path.resolve("scripts/fetch-case-data.ts");
+    const preload = path.join(root, "stub-fetch.mjs");
+    const src = tmp();
+    const top = path.join(src, "GeorgeShani-whodunit-cases-abc1234");
+    mkdirSync(top, { recursive: true });
+    writeFileSync(path.join(top, "README.md"), "private\n");
+    const archive = path.join(src, "a.tar.gz");
+    execFileSync("tar", ["-czf", archive, "-C", src, path.basename(top)]);
+    writeFileSync(
+      preload,
+      'import { readFileSync, writeFileSync } from "node:fs";\n' +
+        "globalThis.fetch = async (url, init) => { writeFileSync(process.env.STUB_OUT, String(init?.headers?.Authorization ?? '')); return new Response(readFileSync(process.env.STUB_ARCHIVE), { status: 200 }); };\n",
+    );
+    const env: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: "development", STUB_OUT: path.join(root, "auth.txt"), STUB_ARCHIVE: archive };
+    delete env.CASE_DATA_TOKEN;
+    const out = execFileSync(path.resolve("node_modules/.bin/tsx"), ["--import", pathToFileURL(preload).href, script], { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    expect(out).toContain("fetched GeorgeShani/whodunit-cases");
+    expect(out).not.toContain("local-file-token");
+    expect(readFileSync(path.join(root, "auth.txt"), "utf8")).toBe("Bearer local-file-token");
   });
 });
 

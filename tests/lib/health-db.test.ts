@@ -1,5 +1,5 @@
 /** #39: /api/health reports the closed-games database as ok / unreachable / unconfigured, always with 200. */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
 import { dbHealth } from "@/lib/closed-games";
 
@@ -18,8 +18,15 @@ describe("dbHealth", () => {
 
 describe("GET /api/health", () => {
   const prev = process.env.DATABASE_URL;
+  const prevData = process.env.CASE_DATA_DIR;
+  beforeEach(() => {
+    // No private mirror, whatever this machine has (CASE_DATA_DIR, ../whodunit-cases or .case-data/).
+    process.env.CASE_DATA_DIR = "/nonexistent/whodunit-no-mirror";
+  });
   afterEach(async () => {
     await closeDb();
+    if (prevData === undefined) delete process.env.CASE_DATA_DIR;
+    else process.env.CASE_DATA_DIR = prevData;
     if (prev === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = prev;
     vi.doUnmock("@/db/client");
@@ -56,5 +63,34 @@ describe("keep-awake cron (vercel.json)", () => {
     const v = JSON.parse(readFileSync("vercel.json", "utf8"));
     expect(v.crons).toEqual([{ path: "/api/health", schedule: expect.stringMatching(/^\d+ \d+ \* \* \*$/) }]);
     expect(Object.keys(v).filter((k) => k !== "$schema")).toEqual(["crons"]);
+  });
+});
+describe("GET /api/health caseData (case-split step 2)", () => {
+  const prevData = process.env.CASE_DATA_DIR;
+  afterEach(() => {
+    if (prevData === undefined) delete process.env.CASE_DATA_DIR;
+    else process.env.CASE_DATA_DIR = prevData;
+  });
+  it("reports public for every case when there is no private mirror, even if the machine has one elsewhere", async () => {
+    process.env.CASE_DATA_DIR = "/nonexistent/whodunit-no-mirror";
+    const { GET } = await import("@/app/api/health/route");
+    const body = await (await GET()).json();
+    expect(body.caseData).toEqual({ blackwood: "public", tallyho: "public" });
+  });
+  it("reports private for a case whose private data is in the mirror, names only", async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const mirror = mkdtempSync(path.join(tmpdir(), "health-mirror-"));
+    try {
+      mkdirSync(path.join(mirror, "cases", "blackwood"), { recursive: true });
+      writeFileSync(path.join(mirror, "cases", "blackwood", "case.json"), "{}");
+      process.env.CASE_DATA_DIR = mirror;
+      const { GET } = await import("@/app/api/health/route");
+      const body = await (await GET()).json();
+      expect(body.caseData).toMatchObject({ blackwood: "private", tallyho: "public" });
+    } finally {
+      rmSync(mirror, { recursive: true, force: true });
+    }
   });
 });

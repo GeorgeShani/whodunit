@@ -137,13 +137,18 @@ describe("#39 accusation record and the cache backend", () => {
   });
   it("GET /api/health reports which cache backs the limits (memory off Vercel), no-store", async () => {
     const prev = process.env.DATABASE_URL;
+    const prevData = process.env.CASE_DATA_DIR;
     delete process.env.DATABASE_URL;
+    // No private mirror, whatever this machine has.
+    process.env.CASE_DATA_DIR = "/nonexistent/whodunit-no-mirror";
     try {
       const res = await health();
       expect(res.headers.get("cache-control")).toBe("no-store");
       expect(await res.json()).toEqual({ ok: true, runtimeCache: "memory", db: "unconfigured", caseData: { blackwood: "public", tallyho: "public" } });
     } finally {
       if (prev !== undefined) process.env.DATABASE_URL = prev;
+      if (prevData === undefined) delete process.env.CASE_DATA_DIR;
+      else process.env.CASE_DATA_DIR = prevData;
     }
   });
 });
