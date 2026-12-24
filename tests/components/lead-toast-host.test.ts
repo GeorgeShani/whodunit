@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * The NEW LEAD sting is rendered once by the global LeadToastHost (portaled to document.body),
+ * The NEW LEAD sting is rendered once by the global LeadToastHost (portaled into .stage, so the stage's overlays still cover it),
  * not inside the investigate grid or a screen-transition layer. Searching a room pushes
  * leadsToAnnounce(progress) into that host — the same path Game.applyProgress uses.
  */
@@ -77,6 +77,7 @@ describe("LeadToastHost", () => {
     expect(toast?.textContent).toContain("A snuffed lantern by the garden door");
     const layer = q("[data-lead-toast-host]");
     expect(layer?.contains(toast)).toBe(true);
+    // No .stage in this harness, so the host falls back to document.body.
     expect(layer?.parentElement).toBe(document.body);
     expect(q("main")?.contains(toast)).toBe(false);
     expect(host.contains(toast)).toBe(false);
@@ -97,5 +98,22 @@ describe("LeadToastHost", () => {
     const titles = [...all("[data-new-lead]")].map((n) => n.textContent ?? "");
     expect(titles.some((t) => t.includes("Muddy boots in the hall"))).toBe(true);
     expect(all("[data-lead-toast-host]")).toHaveLength(1);
+  });
+});
+
+describe("LeadToastHost portal target", () => {
+  it("portals the toast into .stage when the stage exists, so stage overlays stack above it", () => {
+    const stage = document.createElement("div");
+    stage.className = "stage";
+    document.body.appendChild(stage);
+    try {
+      act(() => root.render(h(LeadToastHost, null, h(InvestigationFlow, { progress: progressAfterSearch }))));
+      act(() => q("[data-location-id=garden]")!.click());
+      const layer = q("[data-lead-toast-host]");
+      expect(layer?.parentElement).toBe(stage);
+      expect(layer?.className).toContain("z-30");
+    } finally {
+      stage.remove();
+    }
   });
 });

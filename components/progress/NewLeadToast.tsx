@@ -37,7 +37,7 @@ export function NewLeadToast({ lead, onDone, holdMs = NEW_LEAD_TOAST_MS }: { lea
     <div
       data-new-lead-layer
       data-lead-toast-host
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(6.75rem+env(safe-area-inset-bottom))] z-[55] flex justify-center px-3 short:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(6.75rem+env(safe-area-inset-bottom))] z-30 flex justify-center px-3 short:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]"
       aria-live="polite"
       role="status"
     >
