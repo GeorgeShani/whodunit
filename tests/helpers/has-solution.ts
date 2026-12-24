@@ -9,6 +9,7 @@ import { DEFAULT_CASES_DIR } from "@/engine/case-loader";
 import { readSolutionFromEnv } from "@/engine/solution";
 import { resolvePrivateRoot } from "@/engine/case-private";
 import { readSplitList } from "@/engine/case-data-split";
+import { allowMissingSplit } from "./mirror";
 
 /** A split case whose private mirror data (cases/<id>/) is not available. */
 export function splitCaseWithoutMirror(caseId: string): boolean {
@@ -20,7 +21,10 @@ export function splitCaseWithoutMirror(caseId: string): boolean {
   }
   if (!split.includes(caseId)) return false;
   const root = resolvePrivateRoot(DEFAULT_CASES_DIR, DEFAULT_CASES_DIR);
-  return !root || !existsSync(path.join(root, "cases", caseId));
+  if (root && existsSync(path.join(root, "cases", caseId))) return false;
+  // Marvin (Greptile P2): a split case with missing private data skips only under the explicit local escape hatch;
+  // otherwise the test runs and fails loudly (the loader throws PrivateCaseDataMissingError).
+  return allowMissingSplit();
 }
 
 export function hasLocalOrEnvSolution(caseId: string, casesDir = DEFAULT_CASES_DIR): boolean {

@@ -8,12 +8,16 @@ import { handleInterrogate } from "@/ai/interrogate-handler";
 import { prepareTurn } from "@/ai/perform-turn";
 import { loadCase } from "@/engine/case-loader";
 import type { LoadedCase } from "@/engine/case-schema";
+import { coreGuiltSecretIds } from "@/engine/core-guilt";
 import { createInitialGameState } from "@/engine/game-state";
 import { decodeStateToken, encodeStateToken } from "@/engine/state-token";
 import type { GameState } from "@/engine/types";
 import { goodReply, mockGrok, TEST_ENV } from "../helpers/grok-mock";
 
 let c: LoadedCase;
+// Scrub (Marvin's Q4): derived from the loaded solution, not named here.
+const coreMurderSecret = () => [...coreGuiltSecretIds(c)].find((id) => c.characters.find((ch) => ch.id === c.solution.murdererId)!.secrets.some((s) => s.id === id))!;
+const victoriaSecretIds = () => c.characters.find((ch) => ch.id === "victoria")!.secrets.map((s) => s.id);
 beforeAll(async () => {
   c = await loadCase("blackwood");
 });
@@ -37,7 +41,7 @@ describe("output contract: admits", () => {
     const { system } = prepareTurn({ caseData: c, game: g, characterId: "victoria", question: "Where were you?" });
     expect(system).toContain('IDS FOR "admits"');
     expect(system).toContain("l-victoria-together");
-    expect(system).not.toMatch(/s-victoria-(murder|locked-door|left-dining|new-will)/);
+    for (const id of victoriaSecretIds()) expect(system).not.toContain(id);
   });
 
   it("conceding a secret the engine has not unlocked is rejected, logged as JSON, retried, then deflected", async () => {
@@ -82,7 +86,7 @@ describe("output contract: admits", () => {
 
   it("a core-guilt id is rejected even if the model somehow names it", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    mockGrok({ content: goodReply({ dialogue: "You have no idea what I have done.", admits: ["s-victoria-murder"] }) }, { content: goodReply({ dialogue: "I have nothing to add." }) });
+    mockGrok({ content: goodReply({ dialogue: "You have no idea what I have done.", admits: [coreMurderSecret()] }) }, { content: goodReply({ dialogue: "I have nothing to add." }) });
     const r = await ask("victoria", "Did you kill him?");
     expect(rejects(warn)[0].reason).toBe("admits_core_guilt");
     expect(r.body.source).toBe("model");

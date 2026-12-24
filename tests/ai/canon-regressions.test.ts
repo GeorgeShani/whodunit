@@ -10,11 +10,14 @@ import { buildSystemPrompt, ERA_RULE, spokenTime, TIME_RULE } from "@/ai/prompts
 import { loadCase } from "@/engine/case-loader";
 import type { LoadedCase } from "@/engine/case-schema";
 import { buildCharacterContext } from "@/engine/context-builder";
+import { coreGuiltSecretIds } from "@/engine/core-guilt";
 import { createInitialGameState } from "@/engine/game-state";
 import { encodeStateToken } from "@/engine/state-token";
 import { goodReply, mockGrok, TEST_ENV } from "../helpers/grok-mock";
 
 let c: LoadedCase;
+// Scrub (Marvin's Q4): derived from the loaded solution, not named here.
+const coreMurderSecret = () => [...coreGuiltSecretIds(c)].find((id) => c.characters.find((ch) => ch.id === c.solution.murdererId)!.secrets.some((s) => s.id === id))!;
 beforeAll(async () => {
   c = await loadCase("blackwood");
 });
@@ -219,7 +222,7 @@ describe("#13 era vocabulary post-check", () => {
   });
 });
 
-describe("#23 superseded by core guilt: Victoria's murder confession is never performed before the accusation", () => {
+describe("#23 superseded by core guilt: the murderer's confession is never performed before the accusation", () => {
   const CONFESSION = "Darling, that silver candlestick... I struck Edmund with it at a quarter past nine, in the library, to stop him signing that wretched new will.";
   const ready = (stress: number) => {
     const g = createInitialGameState(c);
@@ -241,14 +244,14 @@ describe("#23 superseded by core guilt: Victoria's murder confession is never pe
     expect(calls).toHaveLength(2);
     expect(r.body.source).toBe("fallback");
     expect(r.body.response.dialogue).not.toMatch(/struck|candlestick/i);
-    expect((r.body.testimonies ?? []).map((t) => t.id)).not.toContain("s-victoria-murder");
+    expect((r.body.testimonies ?? []).map((t) => t.id)).not.toContain(coreMurderSecret());
     expect(r.body.response.dialogue).not.toMatch(/never seen it/i);
   });
 
   it("a breakdown is still not a confession: the shouted confession is rejected and the murder stays unrevealed", async () => {
     const { r } = await confess(96, "OH GOD, I KILLED HIM! I struck Edmund with the candlestick at seventeen minutes past nine to stop that cursed new will!");
     expect(r.body.source).toBe("fallback");
-    expect((r.body.testimonies ?? []).map((t) => t.id)).not.toContain("s-victoria-murder");
+    expect((r.body.testimonies ?? []).map((t) => t.id)).not.toContain(coreMurderSecret());
   });
 
   it("the rounding allowance is small: 'a quarter past nine' still fails where no known time is within 3 minutes", () => {

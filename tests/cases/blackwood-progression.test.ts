@@ -19,18 +19,19 @@ import type { GameState } from "@/engine/types";
 import { TEST_ENV } from "../helpers/grok-mock";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { mirrorForCopies } from "../helpers/mirror";
+import { requireBlackwoodMirror } from "../helpers/mirror";
 
 /**
  * Case-split step 3: the banned-word patterns live in the private mirror (tests/data/blackwood-banned-words.json),
- * because they are answer-adjacent. Without the mirror the check is skipped.
+ * because they are answer-adjacent. Without the mirror this fails loudly (unless CASE_DATA_ALLOW_MISSING_SPLIT=1).
  */
-const MIRROR_ROOT = mirrorForCopies();
+const MIRROR_ROOT = requireBlackwoodMirror("tests/data/blackwood-banned-words.json");
 const BANNED_FILE = MIRROR_ROOT ? path.join(MIRROR_ROOT, "tests/data/blackwood-banned-words.json") : undefined;
 const BANNED: RegExp[] =
   BANNED_FILE && existsSync(BANNED_FILE)
     ? (JSON.parse(readFileSync(BANNED_FILE, "utf8")) as { patterns: { source: string; flags: string }[] }).patterns.map((p) => new RegExp(p.source, p.flags))
     : [];
+if (MIRROR_ROOT && !BANNED.length) throw new Error("tests/data/blackwood-banned-words.json is missing or empty in the private mirror. Fix: bump case-data.lock or set CASE_DATA_DIR to an up-to-date checkout.");
 
 /** These run the validator's exhaustive state search (fastestPath / checkCaseWarnings): unchanged, just slow under a loaded runner. */
 const EXHAUSTIVE_SEARCH_TIMEOUT = 30_000;

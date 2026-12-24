@@ -28,12 +28,12 @@ import { encodeStateToken } from "@/engine/state-token";
 import type { GameState } from "@/engine/types";
 import { memoryClosedGames } from "@/lib/closed-games";
 import { TEST_ENV } from "../helpers/grok-mock";
-import { mirrorForCopies } from "../helpers/mirror";
+import { requireBlackwoodMirror } from "../helpers/mirror";
 
 const DIR = path.join(process.cwd(), "tests/cases/__golden__");
 // Case-split step 3 (D3): the public golden lives in the private mirror, byte-identical. Without the mirror the
-// public-golden comparison is skipped; the private digest comparison still runs.
-const MIRROR_ROOT = mirrorForCopies();
+// public-golden comparison fails loudly (unless CASE_DATA_ALLOW_MISSING_SPLIT=1, which skips it).
+const MIRROR_ROOT = requireBlackwoodMirror("tests/cases/__golden__/blackwood-public.json");
 const MIRROR_PUBLIC_FILE = MIRROR_ROOT ? path.join(MIRROR_ROOT, "tests/cases/__golden__/blackwood-public.json") : undefined;
 const PRIVATE_FILE = path.join(DIR, "blackwood-private.sha256.json");
 const UPDATE = process.env.UPDATE_GOLDEN === "1";
@@ -147,6 +147,7 @@ describe("Blackwood golden snapshots (case-two plan phase 2)", () => {
       writeFileSync(MIRROR_PUBLIC_FILE, JSON.stringify(JSON.parse(stable(pub)), null, 1) + "\n");
       writeFileSync(PRIVATE_FILE, JSON.stringify(digests, null, 1) + "\n");
     }
+    if (MIRROR_ROOT && !(MIRROR_PUBLIC_FILE && existsSync(MIRROR_PUBLIC_FILE))) throw new Error("tests/cases/__golden__/blackwood-public.json is missing from the private mirror. Fix: bump case-data.lock or set CASE_DATA_DIR to an up-to-date checkout.");
     if (MIRROR_PUBLIC_FILE && existsSync(MIRROR_PUBLIC_FILE)) {
       expect(JSON.parse(stable(pub))).toEqual(JSON.parse(readFileSync(MIRROR_PUBLIC_FILE, "utf8")));
     }

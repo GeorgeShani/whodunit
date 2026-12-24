@@ -7,7 +7,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { mirrorForCopies } from "../helpers/mirror";
+import { requireBlackwoodMirror } from "../helpers/mirror";
 import { describe, expect, it } from "vitest";
 import { prepareTurn } from "@/ai/perform-turn";
 import { coveredActs } from "@/ai/guard";
@@ -24,10 +24,11 @@ type Row = {
   want: "block" | "pass";
   before_e8: boolean;
 };
-// Case-split step 3: the corpus names the answer, so it lives in the private mirror. Without the mirror: no rows, suite skipped.
-const MIRROR_ROOT = mirrorForCopies();
+// Case-split step 3: the corpus names the answer, so it lives in the private mirror. Without the mirror the suite fails loudly (Marvin, Greptile P2), unless CASE_DATA_ALLOW_MISSING_SPLIT=1.
+const MIRROR_ROOT = requireBlackwoodMirror("tests/fixtures/r7c/e8-corpus.json");
 const CORPUS = MIRROR_ROOT ? path.join(MIRROR_ROOT, "tests/fixtures/r7c/e8-corpus.json") : undefined;
 const HAVE_CORPUS = !!CORPUS && existsSync(CORPUS);
+if (MIRROR_ROOT && !HAVE_CORPUS) throw new Error("tests/fixtures/r7c/e8-corpus.json is missing from the private mirror. Fix: bump case-data.lock or set CASE_DATA_DIR to an up-to-date checkout.");
 const ROWS: Row[] = HAVE_CORPUS ? JSON.parse(readFileSync(CORPUS!, "utf8")) : [];
 const GREG_SAW = "s-gregory-saw-victoria";
 

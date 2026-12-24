@@ -17,3 +17,37 @@ export function hasBlackwoodMirror(): boolean {
   const root = mirrorForCopies();
   return !!root && existsSync(path.join(root, "cases", "blackwood", "timeline.json"));
 }
+
+/**
+ * Escape hatch for local Tallyho-only work: CASE_DATA_ALLOW_MISSING_SPLIT=1 lets split-case tests skip when the
+ * private mirror is absent. Off by default, and ignored in CI and on Vercel, where missing split data always fails.
+ */
+export function allowMissingSplit(): boolean {
+  return process.env.CASE_DATA_ALLOW_MISSING_SPLIT === "1" && !process.env.CI && !process.env.VERCEL;
+}
+
+/**
+ * The mirror root holding Blackwood's private data. Throws when it is missing (Blackwood is split, so missing
+ * private data must fail loudly, never skip), unless the explicit local escape hatch is set; then undefined.
+ */
+export function requireBlackwoodMirror(what = "Blackwood's private data"): string | undefined {
+  const root = mirrorForCopies();
+  if (root && existsSync(path.join(root, "cases", "blackwood", "timeline.json"))) return root;
+  if (allowMissingSplit()) return undefined;
+  throw new Error(
+    `${what} is missing: Blackwood is in case-data.split.json and its private mirror is not available. ` +
+      "Fix: set CASE_DATA_DIR to a checkout of GeorgeShani/whodunit-cases, or fetch it (scripts/fetch-case-data.ts with CASE_DATA_TOKEN). " +
+      "For local Tallyho-only work, CASE_DATA_ALLOW_MISSING_SPLIT=1 skips these tests instead (ignored in CI and on Vercel).",
+  );
+}
+
+/** Load an answer-shaped suite (or data module) from the private mirror. Throws when the mirror or the file is missing. */
+export async function importFromMirror(rel: string): Promise<boolean> {
+  const root = requireBlackwoodMirror(rel);
+  if (!root) return false;
+  const file = path.join(root, rel);
+  if (!existsSync(file)) throw new Error(`${rel} is missing from the private mirror at ${root}. Fix: bump case-data.lock to a mirror commit that has it, or set CASE_DATA_DIR to an up-to-date checkout.`);
+  const { pathToFileURL } = await import("node:url");
+  await import(/* @vite-ignore */ pathToFileURL(file).href);
+  return true;
+}

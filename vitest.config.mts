@@ -54,8 +54,17 @@ function splitCasesWithoutMirror(): string[] {
 }
 
 function missingSolutionExcludes(): string[] {
+  // Marvin (Greptile P2): once a case is split, missing private data or a missing solution fails loudly, never skips.
+  // CASE_DATA_ALLOW_MISSING_SPLIT=1 is the explicit local escape hatch; it is ignored in CI and on Vercel.
+  const allowMissing = process.env.CASE_DATA_ALLOW_MISSING_SPLIT === "1" && !process.env.CI && !process.env.VERCEL;
+  if (splitCasesWithoutMirror().length && !allowMissing) return [];
   const missing: string[] = [...splitCasesWithoutMirror()];
-  if (!hasLocalOrEnvSolution("blackwood") && !missing.includes("blackwood")) missing.push("blackwood");
+  let splitNow: string[] = [];
+  try {
+    splitNow = JSON.parse(readFileSync(path.join(root, "case-data.split.json"), "utf8"));
+  } catch {}
+  const blackwoodSplit = Array.isArray(splitNow) && splitNow.includes("blackwood");
+  if (!hasLocalOrEnvSolution("blackwood") && !missing.includes("blackwood") && (!blackwoodSplit || allowMissing)) missing.push("blackwood");
   if (!hasLocalOrEnvSolution("tallyho")) missing.push("tallyho");
   if (!missing.length) return [];
   const re = new RegExp(`load(?:Playable)?Case\\(\\s*["'](?:${missing.join("|")})["']`);

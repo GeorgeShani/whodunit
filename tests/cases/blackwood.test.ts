@@ -8,7 +8,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadCase, validateCase } from "@/engine/case-loader";
 import type { LoadedCase } from "@/engine/case-schema";
-import { coreGuiltFactIds } from "@/engine/core-guilt";
+import { coreGuiltFactIds, coreGuiltSecretIds } from "@/engine/core-guilt";
 import { knowledgeGate } from "@/engine/knowledge-gate";
 import { shouldRevealSecret } from "@/engine/secrets";
 import { isLieBroken } from "@/engine/testimony";
@@ -233,7 +233,8 @@ describe("Blackwood characters: relationships, beliefs and secrets", () => {
   });
 
   it("every innocent has a secret and a wrong belief; every secret is revealable except the murderer's core guilt", () => {
-    const coreGuilt = ["s-victoria-locked-door", "s-victoria-murder"];
+    // Scrub (Marvin's Q4): the core-guilt secrets are derived from the loaded solution, not named here.
+    const coreGuilt = [...coreGuiltSecretIds(c)];
     for (const ch of c.characters) {
       if (ch.id !== c.solution.murdererId) expect(ch.beliefs.some((b) => !b.isAccurate), ch.id).toBe(true);
       for (const s of ch.secrets) {
@@ -264,12 +265,14 @@ describe("Blackwood characters: relationships, beliefs and secrets", () => {
     expect(shouldRevealSecret(arch, { ...base, evidenceShownIds: ["library-key"] })).toBe(true);
   });
 
-  it("Victoria never confesses the killing or the locked door in interrogation (the confession lives in endings.json)", () => {
-    const all = ["silver-candlestick", "library-key", "burned-letter", "muddy-footprint"];
-    const cracked = ["s-victoria-left-dining", "s-victoria-new-will"];
-    for (const id of ["s-victoria-murder", "s-victoria-locked-door"]) {
-      const s = byId("victoria").secrets.find((x) => x.id === id)!;
-      expect(shouldRevealSecret(s, { stress: 100, evidenceShownIds: all, revealedSecretIds: cracked }), id).toBe(false);
+  it("the murderer never confesses the killing or the locked door in interrogation (the confession lives in endings.json)", () => {
+    const all = c.evidence.map((e) => e.id);
+    const murderer = byId(c.solution.murdererId);
+    const core = murderer.secrets.filter((x) => coreGuiltSecretIds(c).has(x.id));
+    expect(core.length).toBeGreaterThan(0);
+    const cracked = murderer.secrets.filter((x) => !coreGuiltSecretIds(c).has(x.id)).map((x) => x.id);
+    for (const s of core) {
+      expect(shouldRevealSecret(s, { stress: 100, evidenceShownIds: all, revealedSecretIds: cracked }), s.id).toBe(false);
     }
   });
 });
@@ -471,8 +474,9 @@ describe("Blackwood testimony", () => {
     for (const id of ["s-reginald-theft", "s-archibald-false-alibi", "s-gregory-saw-victoria", "s-reginald-overheard", "s-gregory-in-hall"]) {
       expect(secretOf(id).s.testimonySummary, id).toBeTruthy();
     }
-    expect(secretOf("s-victoria-murder").s.testimonySummary).toBeUndefined();
-    expect(secretOf("s-victoria-locked-door").s.testimonySummary).toBeUndefined();
+    const core = [...coreGuiltSecretIds(c)];
+    expect(core.length).toBeGreaterThan(0);
+    for (const id of core) expect(secretOf(id).s.testimonySummary, id).toBeUndefined();
     for (const ch of c.characters) for (const s of ch.secrets) if (s.testimonySummary) expect(s.testimonySummary.length, s.id).toBeLessThanOrEqual(240);
   });
 
@@ -540,6 +544,7 @@ describe("Blackwood testimony", () => {
 
 describe("Blackwood reveal paths: stress and evidence", () => {
   const secret = (id: string) => byId("victoria").secrets.find((s) => s.id === id)!;
+  const coreSecrets = () => byId(c.solution.murdererId).secrets.filter((s) => coreGuiltSecretIds(c).has(s.id));
   const st = (stress: number, evidenceShownIds: string[] = [], revealedSecretIds: string[] = []) => ({ stress, evidenceShownIds, revealedSecretIds });
 
   it("enough pressure makes Victoria admit she left the dining room, but nothing more", () => {
@@ -548,7 +553,8 @@ describe("Blackwood reveal paths: stress and evidence", () => {
     expect(shouldRevealSecret(secret("s-victoria-left-dining"), st(70))).toBe(true);
     // Stress never unlocks the library visit or the murder on its own.
     expect(shouldRevealSecret(secret("s-victoria-locked-door"), st(100, [], ["s-victoria-left-dining"]))).toBe(false);
-    expect(shouldRevealSecret(secret("s-victoria-murder"), st(100, [], ["s-victoria-left-dining", "s-victoria-new-will"]))).toBe(false);
+    expect(coreSecrets().length).toBeGreaterThan(0);
+    for (const s of coreSecrets()) expect(shouldRevealSecret(s, st(100, [], ["s-victoria-left-dining", "s-victoria-new-will"])), s.id).toBe(false);
     expect(secret("s-victoria-left-dining").description).not.toMatch(/library|key|candlestick|killed/i);
   });
 
@@ -559,7 +565,7 @@ describe("Blackwood reveal paths: stress and evidence", () => {
       for (let pass = 0; pass < ch.secrets.length; pass++) {
         for (const s of ch.secrets) if (!revealed.includes(s.id) && shouldRevealSecret(s, st(0, all, revealed))) revealed.push(s.id);
       }
-      const expected = ch.secrets.filter((s) => s.id !== "s-victoria-murder" && s.id !== "s-victoria-locked-door").map((s) => s.id);
+      const expected = ch.secrets.filter((s) => !coreGuiltSecretIds(c).has(s.id)).map((s) => s.id);
       expect(revealed.sort(), ch.id).toEqual(expected.sort());
       for (const l of ch.intendedLies) {
         // Victoria's "never in the hall" is testimony-only: no clue puts her in the hall, only Gregory's eyewitness does.

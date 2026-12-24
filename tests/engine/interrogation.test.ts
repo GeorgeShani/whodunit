@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { loadCase } from "@/engine/case-loader";
 import type { LoadedCase } from "@/engine/case-schema";
 import { createInitialGameState } from "@/engine/game-state";
+import { coreGuiltSecretIds } from "@/engine/core-guilt";
 import { clampDelta, commitTurn, MAX_MODEL_DELTA, planTurn, STRESS_RULES, type PerformanceOutcome } from "@/engine/interrogation";
 
 let c: LoadedCase;
@@ -63,7 +64,7 @@ describe("planTurn", () => {
     const v = g.characters.victoria;
     v.stress = 100;
     v.evidenceShownIds = ["silver-candlestick", "library-key", "burned-letter"];
-    expect(planTurn(c, g, "victoria").revealSecretId).not.toBe("s-victoria-murder");
+    for (const id of coreGuiltSecretIds(c)) expect(planTurn(c, g, "victoria").revealSecretId).not.toBe(id);
     v.revealedSecretIds = ["s-victoria-left-dining", "s-victoria-new-will"];
     expect(planTurn(c, g, "victoria").revealSecretId).toBeNull();
   });

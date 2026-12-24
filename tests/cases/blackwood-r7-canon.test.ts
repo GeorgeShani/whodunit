@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { findForbiddenPhrase } from "@/ai/forbidden-phrases";
 import { loadCase } from "@/engine/case-loader";
+import { coreGuiltSecretIds } from "@/engine/core-guilt";
 import type { LoadedCase } from "@/engine/case-schema";
 import { r7Verdict, type R7Spec } from "../helpers/r7-guard";
 
@@ -112,7 +113,7 @@ describe("CA-30 (r7 M4): Victoria may admit the burning, never when", () => {
   const after: R7Spec = { ...G, rev: [["victoria", "s-victoria-new-will"]], shown: { victoria: ["burned-letter"] } };
   it("the reveal directive says she will not say when", () => {
     expect(ch("victoria").secrets.find((s) => s.id === "s-victoria-new-will")!.description).toMatch(/When she burned it[^.]*she will not say/);
-    expect(ch("victoria").secrets.find((s) => s.id === "s-victoria-murder")!.relatedFactIds).toContain("ev-letter-burned");
+    expect(ch(c.solution.murdererId).secrets.some((s) => coreGuiltSecretIds(c).has(s.id) && s.relatedFactIds.includes("ev-letter-burned"))).toBe(true);
   });
   it("the bare act passes on the reveal turn", () => {
     const v = r7Verdict(c, "victoria", "Very well. I knew about the new will, and I burned the letter.", G, "This letter was in your fire.", { allowReveal: true, presentedEvidenceId: "burned-letter" });
