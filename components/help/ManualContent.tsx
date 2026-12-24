@@ -1,4 +1,7 @@
-import { Fragment, type ReactNode } from "react";
+"use client";
+
+import { createContext, Fragment, useContext, type ReactNode } from "react";
+import { useInSetting } from "@/components/game/CasePresentation";
 import type { Block, Inline, Manual, ManualSection } from "@/lib/how-to-play";
 
 type Level = 1 | 2 | 3 | 4 | 5;
@@ -11,22 +14,29 @@ const H = ({ level, className, id, children }: { level: Level; className?: strin
   );
 };
 
+/**
+ * #127: the manual is written for the first case ("every room in the house"). Inside a case with its own setting the
+ * site wording follows it ("the house" -> "the ship"); without a setting (the first case, and the standalone page) it is unchanged.
+ */
+const SettingTextContext = createContext<(line: string) => string>((line) => line);
+
 export function InlineText({ text }: { text: readonly Inline[] }) {
+  const inSite = useContext(SettingTextContext);
   return (
     <>
       {text.map((x, i) =>
         x.t === "strong" ? (
           <strong key={i} className="font-black">
-            {x.v}
+            {inSite(x.v)}
           </strong>
         ) : x.t === "em" ? (
-          <em key={i}>{x.v}</em>
+          <em key={i}>{inSite(x.v)}</em>
         ) : x.t === "code" ? (
           <code key={i} className="rounded bg-black/10 px-1">
-            {x.v}
+            {inSite(x.v)}
           </code>
         ) : (
-          <Fragment key={i}>{x.v}</Fragment>
+          <Fragment key={i}>{inSite(x.v)}</Fragment>
         ),
       )}
     </>
@@ -117,10 +127,12 @@ export function ManualContent({
   collapsible?: boolean;
   openIds?: readonly string[];
 }) {
+  const inSite = useInSetting();
   const extra = tipsSection(tips);
   const sections = extra ? [manual.sections[0]!, extra, ...manual.sections.slice(1)] : manual.sections;
   const sub = Math.min(level + 1, 5) as Level;
   return (
+    <SettingTextContext.Provider value={inSite}>
     <div className="space-y-3 text-base leading-relaxed text-ink">
       {manual.intro.length > 0 && (
         <div className="space-y-2 font-semibold">
@@ -152,5 +164,6 @@ export function ManualContent({
         ),
       )}
     </div>
+    </SettingTextContext.Provider>
   );
 }

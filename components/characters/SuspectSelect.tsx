@@ -89,7 +89,7 @@ export function SuspectSelect({
         )}
       </div>
       {onAccuse && (
-        <div className={`relative w-full max-w-sm sm:w-auto ${accuseReady ? "sm:-my-4" : "mb-6 sm:mb-4"}`}>
+        <div className={`relative w-full max-w-sm sm:w-auto ${accuseReady ? "sm:-my-4" : "mb-12 sm:mb-16"}`}>
           <CartoonButton
             tone="red"
             onClick={onAccuse}
@@ -103,7 +103,7 @@ export function SuspectSelect({
             <span
               aria-hidden
               data-case-not-ready-stamp
-              className="absolute left-1/2 top-[calc(100%-0.2rem)] z-10 -translate-x-1/2 rotate-[-6deg] rounded-md border-[3px] border-black bg-accent px-2 py-0.5 font-sans text-sm font-black uppercase tracking-normal text-ink shadow-[2px_2px_0_#000]"
+              className="absolute left-1/2 top-[calc(100%+0.75rem)] z-10 -translate-x-1/2 rotate-[-6deg] rounded-md border-[3px] border-black bg-accent px-2 py-0.5 font-sans text-sm font-black uppercase tracking-normal text-ink shadow-[2px_2px_0_#000]"
             >
               Case not ready
             </span>
