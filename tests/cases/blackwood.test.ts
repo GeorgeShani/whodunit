@@ -399,7 +399,7 @@ describe.skipIf(SKIP_NO_MIRROR)("Blackwood knowledge gating (QA #6, #7)", () => 
       // The culprit's core-guilt facts (engine/core-guilt.ts) stay withheld whatever the token says.
       const core = coreGuiltFactIds(c, ch);
       expect(ch.knownFactIds.filter((id) => gate.withheldFactIds.has(id) && !core.has(id)), ch.id).toEqual([]);
-      if (ch.id === "victoria") expect([...core].filter((id) => ch.knownFactIds.includes(id)).every((id) => gate.withheldFactIds.has(id))).toBe(true);
+      if (ch.id === c.solution.murdererId) expect([...core].filter((id) => ch.knownFactIds.includes(id)).every((id) => gate.withheldFactIds.has(id))).toBe(true);
     }
   });
 
@@ -528,7 +528,7 @@ describe.skipIf(SKIP_NO_MIRROR)("Blackwood reveal paths: stress and evidence", (
     expect(shouldRevealSecret(secret("s-victoria-left-dining"), st(69))).toBe(false);
     expect(shouldRevealSecret(secret("s-victoria-left-dining"), st(70))).toBe(true);
     // Stress never unlocks the library visit or the murder on its own.
-    expect(shouldRevealSecret(secret("s-victoria-locked-door"), st(100, [], ["s-victoria-left-dining"]))).toBe(false);
+    for (const s of coreSecrets()) expect(shouldRevealSecret(s, st(100, [], ["s-victoria-left-dining"])), s.id).toBe(false);
     expect(coreSecrets().length).toBeGreaterThan(0);
     for (const s of coreSecrets()) expect(shouldRevealSecret(s, st(100, [], ["s-victoria-left-dining", "s-victoria-new-will"])), s.id).toBe(false);
     expect(secret("s-victoria-left-dining").description).not.toMatch(/library|key|candlestick|killed/i);

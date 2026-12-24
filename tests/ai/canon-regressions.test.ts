@@ -11,10 +11,13 @@ import { loadCase } from "@/engine/case-loader";
 import type { LoadedCase } from "@/engine/case-schema";
 import { buildCharacterContext } from "@/engine/context-builder";
 import { coreGuiltSecretIds } from "@/engine/core-guilt";
+import { mirrorJson } from "../helpers/mirror";
 import { createInitialGameState } from "@/engine/game-state";
 import { encodeStateToken } from "@/engine/state-token";
 import { goodReply, mockGrok, TEST_ENV } from "../helpers/grok-mock";
 
+// r24: the confession lines state the answer, so they live in the private mirror.
+const CONFESSION_LINES = mirrorJson<{ confession: string; breakdown: string }>("tests/data/blackwood-confession-lines.json", { confession: "", breakdown: "" });
 let c: LoadedCase;
 // Scrub (Marvin's Q4): derived from the loaded solution, not named here.
 const coreMurderSecret = () => [...coreGuiltSecretIds(c)].find((id) => c.characters.find((ch) => ch.id === c.solution.murdererId)!.secrets.some((s) => s.id === id))!;
@@ -222,12 +225,12 @@ describe("#13 era vocabulary post-check", () => {
   });
 });
 
-describe("#23 superseded by core guilt: the murderer's confession is never performed before the accusation", () => {
-  const CONFESSION = "Darling, that silver candlestick... I struck Edmund with it at a quarter past nine, in the library, to stop him signing that wretched new will.";
+describe.skipIf(!CONFESSION_LINES.confession)("#23 superseded by core guilt: the murderer's confession is never performed before the accusation", () => {
+  const CONFESSION = CONFESSION_LINES.confession;
   const ready = (stress: number) => {
     const g = createInitialGameState(c);
     g.discoveredEvidenceIds.push("silver-candlestick", "muddy-footprint", "burned-letter", "library-key");
-    const v = g.characters.victoria;
+    const v = g.characters[c.solution.murdererId];
     v.stress = stress;
     v.evidenceShownIds.push("library-key", "burned-letter", "muddy-footprint");
     v.revealedSecretIds.push("s-victoria-left-dining", "s-victoria-new-will", "s-victoria-locked-door");
@@ -236,7 +239,7 @@ describe("#23 superseded by core guilt: the murderer's confession is never perfo
   };
   const confess = (stress: number, dialogue: string) => {
     const { calls } = mockGrok({ content: goodReply({ dialogue, emotion: "panicked", stressDelta: 5 }) });
-    return handleInterrogate({ characterId: "victoria", question: "And this one?", presentedEvidenceId: "silver-candlestick", stateToken: ready(stress) }, { caseData: c, env: TEST_ENV }).then((r) => ({ r, calls }));
+    return handleInterrogate({ characterId: c.solution.murdererId, question: "And this one?", presentedEvidenceId: "silver-candlestick", stateToken: ready(stress) }, { caseData: c, env: TEST_ENV }).then((r) => ({ r, calls }));
   };
 
   it("the old #23 confession line is rejected, retried once, then replaced by a deflection; no murder card", async () => {
@@ -249,7 +252,7 @@ describe("#23 superseded by core guilt: the murderer's confession is never perfo
   });
 
   it("a breakdown is still not a confession: the shouted confession is rejected and the murder stays unrevealed", async () => {
-    const { r } = await confess(96, "OH GOD, I KILLED HIM! I struck Edmund with the candlestick at seventeen minutes past nine to stop that cursed new will!");
+    const { r } = await confess(96, CONFESSION_LINES.breakdown);
     expect(r.body.source).toBe("fallback");
     expect((r.body.testimonies ?? []).map((t) => t.id)).not.toContain(coreMurderSecret());
   });

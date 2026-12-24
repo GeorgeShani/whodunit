@@ -64,7 +64,7 @@ describe("G1 schema", () => {
     ghost.solution.accompliceId = "nobody";
     expect(checkCaseReferences(ghost).map((i) => i.path)).toContain("accompliceId");
     const self = structuredClone(two);
-    self.solution.accompliceId = "victoria";
+    self.solution.accompliceId = one.solution.murdererId;
     expect(checkCaseReferences(self).find((i) => i.path === "accompliceId")?.message).toMatch(/can't also be the murderer/);
   });
 });
@@ -95,7 +95,7 @@ describe("G1 accuse route", () => {
     const t = token(two);
     const ghost = await accuse(two, { ...WIN, accompliceId: "nobody" }, { stateToken: t });
     expect(ghost).toMatchObject({ status: 400, body: { error: "unknown_suspect" } });
-    const self = await accuse(two, { ...WIN, accompliceId: "victoria" }, { stateToken: t });
+    const self = await accuse(two, { ...WIN, accompliceId: WIN.murdererId }, { stateToken: t });
     expect(self).toMatchObject({ status: 400, body: { error: "accomplice_is_murderer", line: ACCUSE_LINES.accompliceIsMurderer } });
     expect(gameOf(two, self.body.stateToken).outcome).toBe("pending");
     expect((await accuse(two, { ...WIN, accompliceId: "reginald" }, { stateToken: t })).body.outcome).toBe("won");

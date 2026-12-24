@@ -15,7 +15,7 @@ const fact = (id: string) => all().find((f) => f.id === id)!;
 const ch = (id: string) => c.characters.find((x) => x.id === id)!;
 const SUSPECTS = ["victoria", "archibald", "reginald", "gregory"];
 
-describe("pick 1: Victoria's decoy motive (unhappy marriage) is offered, suggested, disproved and graded wrong", () => {
+describe("pick 1: a decoy motive (unhappy marriage) is offered, suggested, disproved and graded wrong", () => {
   it("is in the accuse-form list, which stays alphabetical", () => {
     const labels = c.motives.map((m) => m.label);
     expect(c.motives.map((m) => m.id)).toContain("unhappy-marriage");
