@@ -5,7 +5,9 @@
  * gets wrong (data covers them on #57). Remove a line from KNOWN when an engine change fixes it: a fixed line still
  * listed fails, and so does a newly wrong one.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { mirrorForCopies } from "../helpers/mirror";
 import { describe, expect, it } from "vitest";
 import { prepareTurn } from "@/ai/perform-turn";
 import { coveredActs } from "@/ai/guard";
@@ -22,7 +24,11 @@ type Row = {
   want: "block" | "pass";
   before_e8: boolean;
 };
-const ROWS: Row[] = JSON.parse(readFileSync("tests/fixtures/r7c/e8-corpus.json", "utf8"));
+// Case-split step 3: the corpus names the answer, so it lives in the private mirror. Without the mirror: no rows, suite skipped.
+const MIRROR_ROOT = mirrorForCopies();
+const CORPUS = MIRROR_ROOT ? path.join(MIRROR_ROOT, "tests/fixtures/r7c/e8-corpus.json") : undefined;
+const HAVE_CORPUS = !!CORPUS && existsSync(CORPUS);
+const ROWS: Row[] = HAVE_CORPUS ? JSON.parse(readFileSync(CORPUS!, "utf8")) : [];
 const GREG_SAW = "s-gregory-saw-victoria";
 
 /** "section|line" of rows the engine layer still gets wrong. */
@@ -35,7 +41,7 @@ const KNOWN = new Set<string>([
   "P9b|Gregory saw her ladyship come out of the library, I'm told.",
 ]);
 
-describe("r7c E8 corpus (engine layer alone)", async () => {
+describe.skipIf(!HAVE_CORPUS)("r7c E8 corpus (engine layer alone)", async () => {
   const c = await loadCase("blackwood");
   const mk = (st: string, ch: string) => {
     const g = createInitialGameState(c);
@@ -84,7 +90,7 @@ describe("r7c E8 corpus (engine layer alone)", async () => {
   });
 });
 
-describe("R7: scene acts are lifted by their own cover, the killing never is", async () => {
+describe.skipIf(!HAVE_CORPUS)("R7: scene acts are lifted by their own cover, the killing never is", async () => {
   const c = await loadCase("blackwood");
   const g = createInitialGameState(c);
   g.revealedSecretIds.push(GREG_SAW);

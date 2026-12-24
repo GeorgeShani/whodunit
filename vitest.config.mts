@@ -39,9 +39,23 @@ function walk(dir: string): string[] {
   return out;
 }
 
+/** Case-split step 3: split cases (case-data.split.json) whose private mirror data is not available. */
+function splitCasesWithoutMirror(): string[] {
+  let split: unknown = [];
+  try {
+    split = JSON.parse(readFileSync(path.join(root, "case-data.split.json"), "utf8"));
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(split)) return [];
+  const pointed = process.env.CASE_DATA_DIR?.trim();
+  const candidates = pointed ? [path.resolve(pointed)] : [path.resolve(root, "..", "whodunit-cases"), path.join(root, ".case-data")];
+  return (split as string[]).filter((id) => !candidates.some((c) => existsSync(path.join(c, "cases", id))));
+}
+
 function missingSolutionExcludes(): string[] {
-  const missing: string[] = [];
-  if (!hasLocalOrEnvSolution("blackwood")) missing.push("blackwood");
+  const missing: string[] = [...splitCasesWithoutMirror()];
+  if (!hasLocalOrEnvSolution("blackwood") && !missing.includes("blackwood")) missing.push("blackwood");
   if (!hasLocalOrEnvSolution("tallyho")) missing.push("tallyho");
   if (!missing.length) return [];
   const re = new RegExp(`load(?:Playable)?Case\\(\\s*["'](?:${missing.join("|")})["']`);

@@ -6,6 +6,7 @@ import { DEFAULT_CASE_ID } from "@/lib/cases";
 import { resolveRequestCase } from "@/lib/request-case";
 import { FIXTURES_DIR } from "../helpers/fixture";
 import { TEST_ENV } from "../helpers/grok-mock";
+import { splitCaseWithoutMirror } from "../helpers/has-solution";
 
 let foreignToken: string;
 beforeAll(async () => {
@@ -13,7 +14,7 @@ beforeAll(async () => {
   foreignToken = encodeStateToken(createInitialGameState(hl), TEST_ENV);
 });
 
-describe("resolveRequestCase", () => {
+describe.skipIf(splitCaseWithoutMirror(DEFAULT_CASE_ID))("resolveRequestCase", () => {
   it("a new game with no caseId gets the default case", async () => {
     const r = await resolveRequestCase({ locationId: "hall" }, TEST_ENV);
     expect(r.ok && r.caseData.id).toBe(DEFAULT_CASE_ID);

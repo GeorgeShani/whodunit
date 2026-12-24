@@ -18,7 +18,9 @@ import { caseSolutionEnvName, parseSolutionEnv } from "@/engine/solution";
 import { encodeStateToken } from "@/engine/state-token";
 import { FIXTURE_ID, FIXTURES_DIR, makeBrokenCopy } from "../helpers/fixture";
 import { solutionSourceBytes } from "../helpers/solution-source";
+import { mirrorForCopies } from "../helpers/mirror";
 import { TEST_ENV } from "../helpers/grok-mock";
+import { splitCaseWithoutMirror } from "../helpers/has-solution";
 
 const ENV = caseSolutionEnvName(FIXTURE_ID);
 const MARKER = "ENV_SOLUTION_MARKER_QX9";
@@ -146,7 +148,7 @@ describe("CASE_SOLUTION_<ID> env loader", () => {
     }
   });
 
-  it.skipIf(!existsSync("cases/blackwood/solution.json"))("Blackwood still loads from its local gitignored file when CASE_SOLUTION_BLACKWOOD is unset", async () => {
+  it.skipIf(!existsSync("cases/blackwood/solution.json") || splitCaseWithoutMirror("blackwood"))("Blackwood still loads from its local gitignored file when CASE_SOLUTION_BLACKWOOD is unset", async () => {
     const prev = process.env.CASE_SOLUTION_BLACKWOOD;
     delete process.env.CASE_SOLUTION_BLACKWOOD;
     try {
@@ -160,7 +162,7 @@ describe("CASE_SOLUTION_<ID> env loader", () => {
     }
   });
 
-  it.skipIf(!solutionSourceBytes("blackwood"))(
+  it.skipIf(!solutionSourceBytes("blackwood") || splitCaseWithoutMirror("blackwood"))(
     "LoadedCase.solution has no endings key when the Blackwood payload comes from the env",
     async () => {
       const raw = solutionSourceBytes("blackwood")!;
@@ -173,7 +175,7 @@ describe("CASE_SOLUTION_<ID> env loader", () => {
         await cp(path.resolve("cases/blackwood"), path.join(tmp, "blackwood"), { recursive: true });
         await rm(path.join(tmp, "blackwood", "solution.json"), { force: true });
         process.env.CASE_SOLUTION_BLACKWOOD = raw.toString("base64");
-        const c = await loadCase("blackwood", tmp);
+        const c = await loadCase("blackwood", tmp, { privateDir: mirrorForCopies() });
         expect(c.solution).not.toHaveProperty("endings");
         expect(c.endings?.correct).toBeDefined();
       } finally {

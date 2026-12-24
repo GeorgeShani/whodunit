@@ -16,6 +16,8 @@ import { caseSolutionEnvName } from "../engine/solution";
 import { assetExists } from "../lib/case-art";
 import { CLUE_ART_DIR, CLUE_FALLBACK_ICON } from "../lib/clue-art";
 import { validateCase } from "../engine/case-loader";
+import { isSplitCase, PrivateCaseDataMissingError } from "../engine/case-data-split";
+import { checkPublicHalf } from "../engine/case-public-schema";
 import { checkCaseWarnings, checkUnlockGraph, formatIssue, OPPORTUNITY_WINDOW_MINUTES } from "../engine/case-validation";
 import { fastestPlan } from "../engine/progression-validation";
 import { smokeRun } from "../tools/smoke/playthrough";
@@ -81,7 +83,29 @@ async function validateOne(caseId: string, casesDir: string, strict: boolean): P
     log(line);
   };
 
-  let result = await validateCase(caseId, casesDir);
+  // Case-split step 3: a split case's public half is validated on its own (partial public schemas, no private keys left).
+  const split = path.resolve(casesDir) === path.resolve(process.cwd(), "cases") && isSplitCase(caseId);
+  if (split) {
+    const pubIssues = checkPublicHalf(caseId, casesDir);
+    if (pubIssues.length) {
+      console.error(`❌ Case "${caseId}": the public half has ${pubIssues.length} problem(s):\n`);
+      for (const issue of pubIssues) console.error('  • ' + formatIssue(issue));
+      return false;
+    }
+    console.log(`   public half of split case "${caseId}": valid.`);
+  }
+  let result: Awaited<ReturnType<typeof validateCase>>;
+  try {
+    result = await validateCase(caseId, casesDir);
+  } catch (e) {
+    if (e instanceof PrivateCaseDataMissingError) {
+      // Marvin's hard-failure rule is enforced by the build (prebuild fetch) and at runtime; the validator reports it
+      // and skips, so a checkout without the private mirror (fork, CI) still passes.
+      console.log(`⏭ Case "${caseId}" skipped: split case, private data missing (no private mirror). The build fails on this.`);
+      return true;
+    }
+    throw e;
+  }
   const where = path.relative(process.cwd(), path.join(casesDir, caseId)) || caseId;
   // Phase 3: theme art and audio files must exist (errors, like a schema problem).
   if (result.data) {

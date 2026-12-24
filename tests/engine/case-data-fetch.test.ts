@@ -9,7 +9,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { missingSplitCases, parseLock, parseSplitList } from "@/engine/case-data-split";
-import { loadPlayableCase } from "@/engine/case-loader";
+import { DEFAULT_CASES_DIR, loadPlayableCase } from "@/engine/case-loader";
+import { resolvePrivateRoot } from "@/engine/case-private";
 import { caseDataSources } from "@/lib/case-data-health";
 import { CONTINUE_LINE, loadLocalEnv, moveIntoPlace, TMP_PREFIX, fetchCaseData, MANIFEST_FILE, redact, SHA_MARKER, verifyCaseData } from "../../scripts/fetch-case-data";
 
@@ -33,8 +34,8 @@ describe("case-data.lock and case-data.split.json parsing", () => {
   it.each(["", "abc", "A".repeat(40), "a".repeat(39), SHA + " extra", "main"])("lock rejects %j", (bad) => {
     expect(() => parseLock(bad)).toThrow(/case-data\.lock/);
   });
-  it("split list: the committed file is an empty array today", () => {
-    expect(parseSplitList(readFileSync("case-data.split.json", "utf8"))).toEqual([]);
+  it("split list: the committed file lists blackwood since the Blackwood split", () => {
+    expect(parseSplitList(readFileSync("case-data.split.json", "utf8"))).toEqual(["blackwood"]);
     expect(parseSplitList('["tallyho", "blackwood", "blackwood"]')).toEqual(["blackwood", "tallyho"]);
   });
   it.each(["{}", '["Blackwood"]', '["_placeholder"]', "[1]", '"blackwood"'])("split list rejects %j", (bad) => {
@@ -357,16 +358,18 @@ describe("hard failure for split cases (loader) and the health flag", () => {
     });
   });
 
-  it("empty split list: cases load as before even with no private data", async () => {
+  it("empty split list: a case not on the list loads as before even with no private data", async () => {
     await withRoot([], null, async (loader) => {
-      const r = await loader.validateCase("blackwood");
+      const r = await loader.validateCase("tallyho");
       expect(r.data ?? r.playable).toBeTruthy();
     });
   });
 
   it("a listed split case with its private data present loads", async () => {
-    const mirror = tmp();
-    mkdirSync(path.join(mirror, "cases", "blackwood"), { recursive: true });
+    // The real private mirror (CASE_DATA_DIR, ../whodunit-cases or .case-data/); without one this cannot be checked.
+    const real = resolvePrivateRoot(DEFAULT_CASES_DIR, DEFAULT_CASES_DIR);
+    if (!real || !existsSync(path.join(real, "cases", "blackwood", "timeline.json"))) return;
+    const mirror = real;
     await withRoot(["blackwood"], mirror, async (loader) => {
       const r = await loader.validateCase("blackwood");
       expect(r.data ?? r.playable).toBeTruthy();

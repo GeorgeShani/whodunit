@@ -8,6 +8,7 @@ import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadPlayableCase } from "@/engine/case-loader";
 import type { PlayableCase } from "@/engine/case-schema";
+import { splitCaseWithoutMirror } from "../helpers/has-solution";
 import { listPublicCaseIds } from "@/engine/case-registry";
 
 const walk = (dir: string): string[] =>
@@ -48,12 +49,12 @@ let files: { file: string; text: string }[];
 let terms: string[];
 beforeAll(async () => {
   files = ["engine", "ai", "components", "lib", "app"].flatMap(walk).map((file) => ({ file, text: readFileSync(file, "utf8") }));
-  const cases = await Promise.all(listPublicCaseIds().map((id) => loadPlayableCase(id)));
+  const cases = await Promise.all(listPublicCaseIds().filter((id) => !splitCaseWithoutMirror(id)).map((id) => loadPlayableCase(id)));
   terms = cases.flatMap(caseTerms);
 });
 
 describe("engine/, ai/, components/, lib/ and app/ are case-agnostic", () => {
-  it("scans real files and real case terms", () => {
+  it.skipIf(splitCaseWithoutMirror("blackwood"))("scans real files and real case terms", () => {
     expect(files.length).toBeGreaterThan(10);
     expect(terms).toEqual(expect.arrayContaining(["blackwood", "reginald", "Victoria", "silver-candlestick"]));
   });

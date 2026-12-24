@@ -17,6 +17,20 @@ import { getPublicCaseView } from "@/engine/public-view";
 import { encodeStateToken } from "@/engine/state-token";
 import type { GameState } from "@/engine/types";
 import { TEST_ENV } from "../helpers/grok-mock";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { mirrorForCopies } from "../helpers/mirror";
+
+/**
+ * Case-split step 3: the banned-word patterns live in the private mirror (tests/data/blackwood-banned-words.json),
+ * because they are answer-adjacent. Without the mirror the check is skipped.
+ */
+const MIRROR_ROOT = mirrorForCopies();
+const BANNED_FILE = MIRROR_ROOT ? path.join(MIRROR_ROOT, "tests/data/blackwood-banned-words.json") : undefined;
+const BANNED: RegExp[] =
+  BANNED_FILE && existsSync(BANNED_FILE)
+    ? (JSON.parse(readFileSync(BANNED_FILE, "utf8")) as { patterns: { source: string; flags: string }[] }).patterns.map((p) => new RegExp(p.source, p.flags))
+    : [];
 
 /** These run the validator's exhaustive state search (fastestPath / checkCaseWarnings): unchanged, just slow under a loaded runner. */
 const EXHAUSTIVE_SEARCH_TIMEOUT = 30_000;
@@ -304,7 +318,7 @@ describe("Blackwood progression: provable from evidence alone, and nothing leaks
       ...c.leads!.flatMap((l) => [l.title, l.hint]),
       ...Object.values(c.accuseGate!.lockedLines!),
     ].join(" ");
-    for (const banned of [/scuttle/i, /\bashes\b/i, /footprint/i, /hobnail/i, /solicitor/i, /new will/i, /burn(ed|t)/i, /\bcharred\b/i, /coal scuttle/i]) expect(texts).not.toMatch(banned);
+    for (const banned of BANNED) expect(texts).not.toMatch(banned);
     // The dining-room card does not describe the hearth furniture, and the hall card does not measure the alcove.
     expect(c.locations.find((l) => l.id === "dining-room")!.description).not.toMatch(/scuttle|coal/i);
     expect(c.locations.find((l) => l.id === "hall")!.description).not.toMatch(/paces/i);

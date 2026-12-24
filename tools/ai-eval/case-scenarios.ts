@@ -6,6 +6,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { Scenario, Turn } from "./scenarios";
+import { DEFAULT_CASES_DIR } from "../../engine/case-loader";
+import { resolvePrivateRoot } from "../../engine/case-private";
 
 interface DataScenario {
   id: string;
@@ -52,7 +54,10 @@ export function toScenario(d: DataScenario, source: string): Scenario {
 
 /** Every scenario in cases/<caseId>/evals/*.json (sorted by file name), or [] when there is no evals folder. */
 export function loadCaseScenarios(caseId: string, casesDir = path.resolve("cases")): Scenario[] {
-  const dir = path.join(casesDir, caseId, "evals");
+  // Case-split step 3: a split case's evals live in the private mirror (same relative path) when it has them.
+  const mirror = resolvePrivateRoot(casesDir, DEFAULT_CASES_DIR);
+  const mirrorDir = mirror ? path.join(mirror, "cases", caseId, "evals") : undefined;
+  const dir = mirrorDir && existsSync(mirrorDir) ? mirrorDir : path.join(casesDir, caseId, "evals");
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
     .filter((f) => f.endsWith(".json"))
