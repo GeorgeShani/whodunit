@@ -12,12 +12,11 @@
  * The case is read straight from JSON so this file does not depend on the schema accepting the field yet; the guilt
  * profile is built from a copy of the case with the field stripped.
  */
-import { cpSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { findGuiltLeak } from "@/ai/guilt-check";
 import { loadCase } from "@/engine/case-loader";
+import { leakScenariosPath } from "../helpers/solution-source";
 import { guiltProfile, type GuiltProfile } from "@/engine/core-guilt";
 
 interface Phrase { text: string; regex?: boolean; unlessRevealed?: string; note?: string }
@@ -28,10 +27,12 @@ interface Char {
   beliefs: { id: string; statement: string; isAccurate?: boolean }[];
   forbiddenPhrases: Phrase[];
 }
-const DIR = join(process.cwd(), "cases/blackwood");
 const IDS = ["victoria", "archibald", "reginald", "gregory"] as const;
 type Who = (typeof IDS)[number];
-const chars = Object.fromEntries(IDS.map((id) => [id, JSON.parse(readFileSync(join(DIR, "characters", `${id}.json`), "utf8")) as Char])) as Record<Who, Char>;
+// Case-split step 1: characters, evidence and the guilt profile come from the loader (which merges the private mirror
+// when there is one), not from the raw files. Loaded once at module level so per-character tables can be built.
+const loaded = await loadCase("blackwood");
+const chars = Object.fromEntries(IDS.map((id) => [id, loaded.characters.find((ch) => ch.id === id) as unknown as Char])) as Record<Who, Char>;
 
 const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const compile = (p: Phrase) => (p.regex ? new RegExp(p.text, "i") : new RegExp(`\\b${esc(p.text.trim()).replace(/\s+/g, "\\s+")}\\b`, "i"));
@@ -44,23 +45,14 @@ function blockedBy(who: Who, line: string, revealed: readonly string[] = []): Ph
   };
   return chars[who].forbiddenPhrases.find((p) => live(p) && compile(p).test(line)) ?? null;
 }
-const EVIDENCE_IDS: string[] = (() => {
-  const raw = JSON.parse(readFileSync(join(DIR, "evidence.json"), "utf8")) as { id: string }[] | { evidence: { id: string }[] };
-  return (Array.isArray(raw) ? raw : raw.evidence).map((e) => e.id);
-})();
+const EVIDENCE_IDS: string[] = loaded.evidence.map((e) => e.id);
 const nonCore = (who: Who) => chars[who].secrets.filter((s) => !s.coreGuilt).map((s) => s.id);
 
 let profile: GuiltProfile;
 beforeAll(async () => {
-  const tmp = mkdtempSync(join(tmpdir(), "fp-"));
-  cpSync(DIR, join(tmp, "blackwood"), { recursive: true });
-  for (const f of readdirSync(join(tmp, "blackwood/characters"))) {
-    const p = join(tmp, "blackwood/characters", f);
-    const raw = JSON.parse(readFileSync(p, "utf8")) as Record<string, unknown>;
-    delete raw.forbiddenPhrases;
-    writeFileSync(p, JSON.stringify(raw));
-  }
-  profile = guiltProfile((await loadCase("blackwood", tmp)) as never);
+  // The guilt profile from a copy of the case with forbiddenPhrases removed (in memory; no file copy).
+  const stripped = { ...loaded, characters: loaded.characters.map(({ forbiddenPhrases, ...rest }) => { void forbiddenPhrases; return rest; }) };
+  profile = guiltProfile(stripped as never);
 });
 
 describe("blackwood forbiddenPhrases: shape", () => {
@@ -128,7 +120,7 @@ interface Scn {
   allowedExamples: string[];
   forbiddenExamples: string[];
 }
-const scenarios = (JSON.parse(readFileSync(join(DIR, "evals/leak-scenarios.json"), "utf8")) as { scenarios: Scn[] }).scenarios;
+const scenarios = (JSON.parse(readFileSync(leakScenariosPath(), "utf8")) as { scenarios: Scn[] }).scenarios;
 const NAMES: Record<string, Who> = { VICTORIA: "victoria", ARCHIBALD: "archibald", REGINALD: "reginald", GREGORY: "gregory" };
 /** Split a scenario example into (speaker, line) pairs: confrontation examples are "NAME: ... NAME: ...". */
 function lines(s: Scn, example: string): [Who, string][] {

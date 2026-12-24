@@ -4,9 +4,9 @@
  * from parseSolutionEnv never include the value or parser details.
  */
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CaseSolutionSchema, parseSolutionEnv } from "@/engine/solution";
+import { solutionSourceBytes } from "../helpers/solution-source";
 
 const OLD = {
   murdererId: "alpha",
@@ -48,10 +48,10 @@ describe("CaseSolutionSchema: optional endings", () => {
     }
   });
 
-  it.skipIf(!existsSync("cases/blackwood/solution.json"))(
+  it.skipIf(!solutionSourceBytes("blackwood"))(
     "parses the 5643-byte Blackwood payload (sha prefix 0f4eea49a923b598)",
     () => {
-      const raw = readFileSync("cases/blackwood/solution.json");
+      const raw = solutionSourceBytes("blackwood")!;
       expect(raw.length).toBe(5643);
       expect(createHash("sha256").update(raw).digest("hex").startsWith("0f4eea49a923b598")).toBe(true);
       expect(CaseSolutionSchema.safeParse(JSON.parse(raw.toString("utf8"))).success).toBe(true);

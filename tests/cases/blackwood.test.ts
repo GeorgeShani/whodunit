@@ -5,8 +5,6 @@
  * weapon access, window presence, knowledge boundaries, relationship/belief
  * consistency and secret-reveal ordering.
  */
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadCase, validateCase } from "@/engine/case-loader";
 import type { LoadedCase } from "@/engine/case-schema";
@@ -629,7 +627,8 @@ describe("Blackwood round 2: Archibald's order of events (#26)", () => {
   });
 
   it("the solution explanation gives the order with clock times", () => {
-    const sol = JSON.parse(readFileSync(resolve(__dirname, "../../cases/blackwood/solution.json"), "utf8"));
+    // Case-split step 1: the solution comes from the loaded case (local file, private mirror or CASE_SOLUTION_<ID>).
+    const sol = c.solution;
     expect(sol.explanation).toMatch(/21:10[\s\S]*21:11[\s\S]*21:13[\s\S]*21:15 to 21:20[\s\S]*21:22/);
   });
 });

@@ -17,6 +17,7 @@ import { getPublicCaseView } from "@/engine/public-view";
 import { caseSolutionEnvName, parseSolutionEnv } from "@/engine/solution";
 import { encodeStateToken } from "@/engine/state-token";
 import { FIXTURE_ID, FIXTURES_DIR, makeBrokenCopy } from "../helpers/fixture";
+import { solutionSourceBytes } from "../helpers/solution-source";
 import { TEST_ENV } from "../helpers/grok-mock";
 
 const ENV = caseSolutionEnvName(FIXTURE_ID);
@@ -150,7 +151,7 @@ describe("CASE_SOLUTION_<ID> env loader", () => {
     delete process.env.CASE_SOLUTION_BLACKWOOD;
     try {
       const c = await loadCase("blackwood");
-      const local = JSON.parse(readFileSync("cases/blackwood/solution.json", "utf8")) as { murdererId: string };
+      const local = JSON.parse(solutionSourceBytes("blackwood")!.toString("utf8")) as { murdererId: string };
       expect(c.solution?.murdererId).toBe(local.murdererId);
       expect(c.solution).not.toHaveProperty("endings");
       expect(c.endings?.correct).toBeDefined();
@@ -159,10 +160,10 @@ describe("CASE_SOLUTION_<ID> env loader", () => {
     }
   });
 
-  it.skipIf(!existsSync("cases/blackwood/solution.json"))(
+  it.skipIf(!solutionSourceBytes("blackwood"))(
     "LoadedCase.solution has no endings key when the Blackwood payload comes from the env",
     async () => {
-      const raw = readFileSync("cases/blackwood/solution.json");
+      const raw = solutionSourceBytes("blackwood")!;
       expect(raw.length).toBe(5643);
       expect(createHash("sha256").update(raw).digest("hex").startsWith("0f4eea49a923b598")).toBe(true);
 
@@ -183,10 +184,10 @@ describe("CASE_SOLUTION_<ID> env loader", () => {
     },
   );
 
-  it.skipIf(!existsSync("cases/tallyho/solution.json"))(
+  it.skipIf(!solutionSourceBytes("tallyho"))(
     "LoadedCase.solution has no endings key when the Tallyho payload comes from the env",
     async () => {
-      const raw = readFileSync("cases/tallyho/solution.json");
+      const raw = solutionSourceBytes("tallyho")!;
       expect(raw.length).toBe(6339);
       expect(createHash("sha256").update(raw).digest("hex").startsWith("ed7c60c0495104da")).toBe(true);
 

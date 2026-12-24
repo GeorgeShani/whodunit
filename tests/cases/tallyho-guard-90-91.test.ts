@@ -6,11 +6,10 @@
  * #91: engine `gatedTopics` unlocked by heel-chart (found or shown). No phrase entry,
  * so the line is allowed once the chart is in the signed state.
  */
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { findForbiddenPhrase } from "@/ai/forbidden-phrases";
-import { loadCase } from "@/engine/case-loader";
+import { loadCase, loadPlayableCase } from "@/engine/case-loader";
 import type { LoadedCase } from "@/engine/case-schema";
 import { checkCaseReferences, checkCaseWarnings } from "@/engine/case-validation";
 import { checkOutputGuard } from "@/engine/output-guard";
@@ -29,13 +28,11 @@ import {
 import { r7Verdict } from "../helpers/r7-guard";
 
 const HAS_SOLUTION = existsSync("cases/tallyho/solution.json");
-const CHAR_DIR = join(process.cwd(), "cases/tallyho/characters");
-
+// Case-split step 1: characters and the guard block come from the loader (which merges the private mirror when there is
+// one), not from the raw files. loadPlayableCase, so this part still runs when the solution is absent.
+const tallyho = await loadPlayableCase("tallyho");
 const phrasesOf: Record<string, ForbiddenPhrase[]> = Object.fromEntries(
-  SUSPECTS.map((id) => {
-    const raw = JSON.parse(readFileSync(join(CHAR_DIR, `${id}.json`), "utf8")) as { forbiddenPhrases: ForbiddenPhrase[] };
-    return [id, raw.forbiddenPhrases];
-  }),
+  SUSPECTS.map((id) => [id, [...(tallyho.characters.find((ch) => ch.id === id)?.forbiddenPhrases ?? [])] as ForbiddenPhrase[]]),
 );
 
 function phraseHit(who: string, line: string) {
@@ -109,20 +106,8 @@ const SYNONYM_GATED_CLEAN_AFTER = [
 
 describe("Tallyho authored guard block (case.json)", () => {
   it("declares aliveUntil 22:14 and a heel-chart gated topic, with no lone 'heel' term", () => {
-    const raw = JSON.parse(readFileSync("cases/tallyho/case.json", "utf8")) as {
-      victim: { id: string };
-      guard: {
-        aliveUntil: {
-          victimId: string;
-          until: string;
-          appearancePhrases: string[];
-          aliases: string[];
-          alivePhrases: string[];
-          afterPhrases: string[];
-        };
-        gatedTopics: { unlockedBy: string; terms: string[]; patterns?: string[] }[];
-      };
-    };
+    const raw = { victim: tallyho.victim, guard: tallyho.guard as NonNullable<typeof tallyho.guard> & { aliveUntil: NonNullable<NonNullable<typeof tallyho.guard>["aliveUntil"]>; gatedTopics: NonNullable<NonNullable<typeof tallyho.guard>["gatedTopics"]> } };
+    expect(tallyho.guard, "guard block present").toBeDefined();
     expect(raw.guard.aliveUntil.victimId).toBe(raw.victim.id);
     expect(raw.guard.aliveUntil.until).toBe("22:14");
     expect(raw.guard.aliveUntil.aliases).toEqual(expect.arrayContaining(["the Commodore", "the Old Man", "Barnacle", "Uncle", "Owner"]));
