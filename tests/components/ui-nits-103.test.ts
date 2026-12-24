@@ -11,7 +11,7 @@ import { suspectLayout } from "@/components/characters/suspect-layout";
 import { ConfrontScreen } from "@/components/confront/ConfrontScreen";
 import { InterrogationScreen } from "@/components/dialogue/InterrogationScreen";
 import { CartoonButton } from "@/components/game/CartoonButton";
-import { HUD_CLEAR_BOTTOM, HUD_CLEAR_CLASS } from "@/components/game/HudClear";
+import { HUD_CLEAR_BOTTOM, HUD_CLEAR_CLASS, HUD_CLEAR_SCROLLED_CLASS, HudClear } from "@/components/game/HudClear";
 import { InvestigateScreen } from "@/components/investigate/InvestigateScreen";
 
 const suspect = (id: string, name: string, role: string) => ({
@@ -115,5 +115,19 @@ describe("#103 UI nits (390px)", () => {
     expect(HUD_CLEAR_BOTTOM).toContain("pb-16");
     expect(HUD_CLEAR_CLASS).toContain("sticky");
     expect(HUD_CLEAR_CLASS).toContain("top-0");
+  });
+});
+
+describe("HudClear strip is transparent at rest", () => {
+  it("paints no background or blur until the scroll area scrolls", () => {
+    expect(HUD_CLEAR_CLASS).not.toContain("bg-black");
+    expect(HUD_CLEAR_CLASS).not.toContain("backdrop-blur");
+    expect(HUD_CLEAR_SCROLLED_CLASS).toContain("bg-black/55");
+    expect(HUD_CLEAR_SCROLLED_CLASS).toContain("backdrop-blur-md");
+    // Server/first render (scroll 0): the strip is there for spacing, but unpainted.
+    const out = html(h(HudClear, {}));
+    expect(out).toContain("data-hud-scroll-pad");
+    expect(out).not.toContain("data-hud-scrolled");
+    expect(out).not.toContain("bg-black/55");
   });
 });
