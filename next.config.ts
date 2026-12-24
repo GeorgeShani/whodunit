@@ -31,7 +31,12 @@ const nextConfig: NextConfig = {
       "./cases/**/evidence.json",
       "./cases/**/endings.json",
       "./cases/**/characters/*.json",
+      // Case-split step 2: the private mirror fetched at build time (scripts/fetch-case-data.ts).
+      "./.case-data/**",
     ],
+    "/": ["./.case-data/**"],
+    "/case/[caseId]": ["./.case-data/**"],
+    "/dev/stage": ["./.case-data/**"],
   },
   async redirects() {
     return [{ source: "/case/_tallyho", destination: "/case/tallyho", permanent: true }];

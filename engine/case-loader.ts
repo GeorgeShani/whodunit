@@ -22,6 +22,7 @@ import { checkCaseReferences, formatIssue, type CaseIssue } from "./case-validat
 import { mergeEndings, PublicEndingsSchema, type PublicEndings } from "./endings";
 import { canonicalCaseId } from "@/lib/case-aliases";
 import { mergePrivate, resolvePrivateRoot } from "./case-private";
+import { hasPrivateCaseData, isSplitCase, PrivateCaseDataMissingError } from "./case-data-split";
 import {
   CaseSolutionSchema,
   caseSolutionEnvName,
@@ -138,6 +139,17 @@ export async function validateCase(caseId: string, casesDir = DEFAULT_CASES_DIR,
   const privateRoot = opts.privateDir === null ? undefined : (opts.privateDir ?? resolvePrivateRoot(casesDir, DEFAULT_CASES_DIR));
   const mirrorDir = privateRoot && !caseId.startsWith("_") ? path.join(privateRoot, "cases", caseId) : undefined;
   const privDir = mirrorDir && existsSync(mirrorDir) ? mirrorDir : undefined;
+  // Case-split step 2 (Marvin's hard-failure rule): a case on the committed split list must have its private data.
+  // Missing: throw, never fall back to the public files. Only for the repo's own cases/ (runtime and validator).
+  if (
+    opts.privateDir === undefined &&
+    path.resolve(casesDir) === path.resolve(DEFAULT_CASES_DIR) &&
+    !privDir &&
+    isSplitCase(caseId) &&
+    !hasPrivateCaseData(privateRoot, caseId)
+  ) {
+    throw new PrivateCaseDataMissingError(caseId);
+  }
   /** Read a public file and, when the mirror has the same file, merge the mirror's copy over it (private wins). */
   const readMerged = async (file: string, issues: CaseIssue[], optional = false): Promise<unknown> => {
     if (!privDir) return readJson(dir, file, issues, optional);

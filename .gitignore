@@ -51,3 +51,7 @@ next-env.d.ts
 /cases/tallyho/solution.json
 /cases/_tallyho/solution.json
 /cases/blackwood/solution.json
+
+# Case-split step 2: private companion data fetched at build time (scripts/fetch-case-data.ts)
+/.case-data/
+/.case-data.tmp-*/
