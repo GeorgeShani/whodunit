@@ -8,6 +8,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { REST_GROUPS } from "@/components/effects/audio";
 import { DEFAULT_CASES_DIR, loadCase } from "@/engine/case-loader";
+import { mirrorForCopies } from "../helpers/mirror";
 import type { LoadedCase } from "@/engine/case-schema";
 import { getPublicCaseView, type PublicCaseView } from "@/engine/public-view";
 import type { PublicProgress } from "@/engine/progress";
@@ -103,7 +104,8 @@ function viewFromCaseFiles(caseId: string): PublicCaseView {
 }
 
 async function viewFor(id: string): Promise<PublicCaseView> {
-  if (existsSync(path.join(DEFAULT_CASES_DIR, id, "solution.json"))) return publicView(await loadCase(id));
+  // Step 4: a split case's solution is in the private mirror, so load through the loader (which merges it).
+  if (existsSync(path.join(DEFAULT_CASES_DIR, id, "solution.json")) || mirrorForCopies()) return publicView(await loadCase(id));
   return viewFromCaseFiles(id);
 }
 
@@ -155,12 +157,14 @@ describe("isConstrainedConnection", () => {
 describe("casePrefetchList", () => {
   it("for every authored case, keeps the priority order and stays on that case's public assets", async () => {
     const ids = authoredCaseIds();
-    expect(ids.length).toBeGreaterThanOrEqual(1);
+    // Under the local escape hatch with no mirror, every split case is left out, so the list can be empty.
+    if (!ids.length) expect(splitCaseWithoutMirror("blackwood") && splitCaseWithoutMirror("tallyho")).toBe(true);
+    else expect(ids.length).toBeGreaterThanOrEqual(1);
 
     const lists = new Map<string, PrefetchItem[]>();
 
     for (const id of ids) {
-      const c = existsSync(path.join(DEFAULT_CASES_DIR, id, "solution.json")) ? await loadCase(id) : undefined;
+      const c = existsSync(path.join(DEFAULT_CASES_DIR, id, "solution.json")) || mirrorForCopies() ? await loadCase(id) : undefined;
       const view = c ? publicView(c) : viewFromCaseFiles(id);
       const list = casePrefetchList(view);
       lists.set(id, list);
@@ -236,7 +240,10 @@ describe("casePrefetchList", () => {
   });
 
   it("never reads solution fields: two views that only differ in non-public data share a list", async () => {
-    const view = await viewFor(authoredCaseIds()[0]!);
+    const ids = authoredCaseIds();
+    // Under the local escape hatch with no mirror there is no loadable case to compare; every case is split.
+    if (!ids.length) { expect(splitCaseWithoutMirror("blackwood") && splitCaseWithoutMirror("tallyho")).toBe(true); return; }
+    const view = await viewFor(ids[0]!);
     const first = casePrefetchList(view).map((i) => i.url);
     const second = casePrefetchList(view).map((i) => i.url);
     expect(second).toEqual(first);

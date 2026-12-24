@@ -199,7 +199,8 @@ describe("CASE_SOLUTION_<ID> env loader", () => {
         await cp(path.resolve("cases/tallyho"), path.join(tmp, "tallyho"), { recursive: true });
         await rm(path.join(tmp, "tallyho", "solution.json"), { force: true });
         process.env.CASE_SOLUTION_TALLYHO = raw.toString("base64");
-        const c = await loadCase("tallyho", tmp);
+        // The temp copy has no mirror of its own: point it at the real mirror, as the Blackwood copies do.
+        const c = await loadCase("tallyho", tmp, { privateDir: mirrorForCopies() });
         expect(c.solution).not.toHaveProperty("endings");
         expect(c.endings?.correct).toBeDefined();
       } finally {

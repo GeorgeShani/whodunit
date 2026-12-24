@@ -156,8 +156,8 @@ describe("phase 5: the helper picker", () => {
   });
 
   it("rolesLine", () => {
-    expect(rolesLine("Amadeo", "Horatio")).toBe("Amadeo struck the blow. Horatio helped.");
-    expect(rolesLine("Amadeo", null)).toBe("Amadeo struck the blow. No one helped.");
+    expect(rolesLine("Suspect A", "Suspect B")).toBe("Suspect A struck the blow. Suspect B helped.");
+    expect(rolesLine("Suspect A", null)).toBe("Suspect A struck the blow. No one helped.");
   });
 });
 
