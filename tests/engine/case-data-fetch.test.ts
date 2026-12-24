@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { missingSplitCases, parseLock, parseSplitList } from "@/engine/case-data-split";
 import { loadPlayableCase } from "@/engine/case-loader";
 import { caseDataSources } from "@/lib/case-data-health";
-import { fetchCaseData, redact, SHA_MARKER } from "../../scripts/fetch-case-data";
+import { CONTINUE_LINE, fetchCaseData, MANIFEST_FILE, redact, SHA_MARKER, verifyCaseData } from "../../scripts/fetch-case-data";
 
 const SHA = "a".repeat(40);
 const temps: string[] = [];
@@ -151,6 +151,95 @@ describe("hard failure for split cases (build check, scripts/fetch-case-data)", 
     expect(lines.join("\n")).toContain("[redacted]");
     expect(redact("x " + token, token)).toBe("x [redacted]");
     expect(redact("saw ghp_" + "Z".repeat(30))).toBe("saw [redacted]");
+  });
+});
+
+describe("Gremlin LOW notes: the continuing line and manifest verification", () => {
+  const bad = () => vi.fn(async () => new Response("nope", { status: 404, statusText: "Not Found" })) as unknown as typeof fetch;
+
+  it("empty split list: a skipped fetch (no token) logs the continuing line once", async () => {
+    const lines: string[] = [];
+    const r = await fetchCaseData({ root: repo([]), env: {}, warn: (l) => lines.push(l), log: (l) => lines.push(l) });
+    expect(r).toMatchObject({ ok: true, status: "skipped" });
+    expect(lines.filter((l) => l === CONTINUE_LINE)).toHaveLength(1);
+  });
+
+  it("empty split list: a failed fetch logs the continuing line once, without the token", async () => {
+    const token = "ghp_" + "Q".repeat(36);
+    const lines: string[] = [];
+    const r = await fetchCaseData({ root: repo([]), env: { CASE_DATA_TOKEN: token }, fetchFn: bad(), warn: (l) => lines.push(l), log: (l) => lines.push(l) });
+    expect(r).toMatchObject({ ok: true, status: "failed" });
+    expect(lines.filter((l) => l === CONTINUE_LINE)).toHaveLength(1);
+    expect(lines.join("\n")).not.toContain(token);
+  });
+
+  it("listed split cases: no continuing line; the build fails instead", async () => {
+    const lines: string[] = [];
+    const r = await fetchCaseData({ root: repo(["blackwood"]), env: {}, warn: (l) => lines.push(l), log: (l) => lines.push(l) });
+    expect(r.ok).toBe(false);
+    expect(lines).not.toContain(CONTINUE_LINE);
+  });
+
+  it("a successful fetch writes a manifest, is not followed by the continuing line, and verifies", async () => {
+    const root = repo([]);
+    const lines: string[] = [];
+    const r = await fetchCaseData({ root, env: { CASE_DATA_TOKEN: "x" }, fetchFn: tarballFetch(), warn: (l) => lines.push(l), log: (l) => lines.push(l) });
+    expect(r.status).toBe("fetched");
+    expect(lines).not.toContain(CONTINUE_LINE);
+    const m = JSON.parse(readFileSync(path.join(root, ".case-data", MANIFEST_FILE), "utf8"));
+    expect(m.sha).toBe(SHA);
+    expect(m.files.map((f: { path: string }) => f.path)).toEqual([SHA_MARKER, "README.md"]);
+    for (const f of m.files) {
+      expect(f.size).toBe(readFileSync(path.join(root, ".case-data", f.path)).length);
+      expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);
+    }
+    expect(verifyCaseData(path.join(root, ".case-data"), SHA)).toBe(true);
+  });
+
+  it("a verified copy is reused without downloading", async () => {
+    const root = repo([]);
+    const f = tarballFetch();
+    await fetchCaseData({ root, env: { CASE_DATA_TOKEN: "x" }, fetchFn: f, warn: vi.fn(), log: vi.fn() });
+    const again = await fetchCaseData({ root, env: { CASE_DATA_TOKEN: "x" }, fetchFn: f, warn: vi.fn(), log: vi.fn() });
+    expect(again.status).toBe("up-to-date");
+    expect(calls(f).length).toBe(1);
+  });
+
+  const corruptions: [string, (dir: string) => void][] = [
+    ["a changed file", (dir) => writeFileSync(path.join(dir, "README.md"), "tampered and longer\n")],
+    ["a missing file", (dir) => rmSync(path.join(dir, "README.md"))],
+    ["an added file", (dir) => writeFileSync(path.join(dir, "extra.txt"), "x\n")],
+    ["a missing manifest (marker only)", (dir) => rmSync(path.join(dir, MANIFEST_FILE))],
+    ["an unreadable manifest", (dir) => writeFileSync(path.join(dir, MANIFEST_FILE), "{not json")],
+  ];
+  it.each(corruptions)("a reused copy with the right SHA marker but %s is not trusted: it is fetched again", async (_name, corrupt) => {
+    const root = repo([]);
+    const f = tarballFetch();
+    await fetchCaseData({ root, env: { CASE_DATA_TOKEN: "x" }, fetchFn: f, warn: vi.fn(), log: vi.fn() });
+    const dir = path.join(root, ".case-data");
+    corrupt(dir);
+    expect(readFileSync(path.join(dir, SHA_MARKER), "utf8").trim()).toBe(SHA);
+    expect(verifyCaseData(dir, SHA)).toBe(false);
+    const warn = vi.fn();
+    const again = await fetchCaseData({ root, env: { CASE_DATA_TOKEN: "x" }, fetchFn: f, warn, log: vi.fn() });
+    expect(again.status).toBe("fetched");
+    expect(calls(f).length).toBe(2);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("does not match its manifest; fetching again"));
+    expect(readFileSync(path.join(dir, "README.md"), "utf8")).toBe("private\n");
+    expect(existsSync(path.join(dir, "extra.txt"))).toBe(false);
+    expect(verifyCaseData(dir, SHA)).toBe(true);
+  });
+
+  it("an unverifiable copy with no token is removed, not reused", async () => {
+    const root = repo([]);
+    await fetchCaseData({ root, env: { CASE_DATA_TOKEN: "x" }, fetchFn: tarballFetch(), warn: vi.fn(), log: vi.fn() });
+    const dir = path.join(root, ".case-data");
+    writeFileSync(path.join(dir, "README.md"), "tampered\n");
+    const lines: string[] = [];
+    const r = await fetchCaseData({ root, env: {}, warn: (l) => lines.push(l), log: (l) => lines.push(l) });
+    expect(r).toMatchObject({ ok: true, status: "skipped" });
+    expect(existsSync(dir)).toBe(false);
+    expect(lines).toContain(CONTINUE_LINE);
   });
 });
 

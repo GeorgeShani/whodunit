@@ -4,14 +4,18 @@
  *
  *  - Auth: CASE_DATA_TOKEN (read-only), sent as an Authorization header to the GitHub tarball API over HTTPS.
  *    The token is never put in a URL and never printed; any log line has it redacted.
- *  - Idempotent: if .case-data/.case-data-sha already equals the pinned SHA, nothing is downloaded.
+ *  - Idempotent: if .case-data/ is at the pinned SHA and matches the manifest written at unpack time (every file's
+ *    path, size and SHA-256), nothing is downloaded. A copy that fails verification is removed and fetched again.
+ *  - After a failed or skipped fetch while the split list is empty, logs
+ *    "[case-data] continuing with public case data (no split cases)".
  *  - Failure policy (Marvin's rule): if any case in case-data.split.json lacks its private data afterwards, exit 1
  *    (the build fails). While that list is empty, a missing token or a failed fetch only logs a warning.
  *
  *   npx tsx scripts/fetch-case-data.ts
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, lstatSync, mkdirSync, readdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -21,6 +25,63 @@ export const CASE_DATA_REPO = "GeorgeShani/whodunit-cases";
 export const TOKEN_ENV = "CASE_DATA_TOKEN";
 export const OUT_DIR = ".case-data";
 export const SHA_MARKER = ".case-data-sha";
+export const MANIFEST_FILE = ".case-data-manifest.json";
+export const CONTINUE_LINE = "[case-data] continuing with public case data (no split cases)";
+
+interface ManifestEntry {
+  path: string;
+  size: number;
+  sha256: string;
+}
+interface Manifest {
+  sha: string;
+  files: ManifestEntry[];
+}
+
+/** Every file under dir (relative POSIX paths, sorted), except the manifest itself. */
+function listFiles(dir: string, rel = ""): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(path.join(dir, rel))) {
+    const r = rel ? rel + "/" + name : name;
+    const st = lstatSync(path.join(dir, r));
+    if (st.isDirectory()) out.push(...listFiles(dir, r));
+    else if (r !== MANIFEST_FILE) out.push(r);
+  }
+  return out.sort();
+}
+
+function entry(dir: string, rel: string): ManifestEntry {
+  const buf = readFileSync(path.join(dir, rel));
+  return { path: rel, size: buf.length, sha256: createHash("sha256").update(buf).digest("hex") };
+}
+
+/** Written at unpack time: the pinned SHA plus every file's path, size and SHA-256. */
+export function writeManifest(dir: string, sha: string): void {
+  const manifest: Manifest = { sha, files: listFiles(dir).map((f) => entry(dir, f)) };
+  writeFileSync(path.join(dir, MANIFEST_FILE), JSON.stringify(manifest, null, 1) + "\n");
+}
+
+/**
+ * True only when dir holds the pinned SHA marker, a manifest for that SHA, and exactly the listed files with the
+ * listed sizes and hashes (nothing missing, changed or added). A reused or partial .case-data/ fails this.
+ */
+export function verifyCaseData(dir: string, sha: string): boolean {
+  try {
+    if (readFileSync(path.join(dir, SHA_MARKER), "utf8").trim() !== sha) return false;
+    const m = JSON.parse(readFileSync(path.join(dir, MANIFEST_FILE), "utf8")) as Manifest;
+    if (m.sha !== sha || !Array.isArray(m.files)) return false;
+    const actual = listFiles(dir);
+    if (actual.length !== m.files.length) return false;
+    const listed = [...m.files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+    return listed.every((e, i) => {
+      if (e.path !== actual[i] || !lstatSync(path.join(dir, e.path)).isFile()) return false;
+      const a = entry(dir, e.path);
+      return a.size === e.size && a.sha256 === e.sha256;
+    });
+  } catch {
+    return false;
+  }
+}
 
 export interface FetchDeps {
   root?: string;
@@ -64,6 +125,7 @@ export async function fetchCaseData(deps: FetchDeps = {}): Promise<FetchResult> 
   const finish = (ok: boolean, status: FetchResult["status"], sha: string | undefined, fetchOk: boolean): FetchResult => {
     const missing = missingSplitCases(splitIds, existsSync(out) ? out : undefined, fetchOk);
     if (missing.length) warn(`[case-data] ERROR: private data missing for split case(s): ${missing.join(", ")}`);
+    else if (!fetchOk && splitIds.length === 0 && (status === "failed" || status === "skipped")) log(CONTINUE_LINE);
     return { ok: ok && missing.length === 0, status, sha, missing };
   };
 
@@ -76,9 +138,16 @@ export async function fetchCaseData(deps: FetchDeps = {}): Promise<FetchResult> 
   }
 
   const marker = path.join(out, SHA_MARKER);
-  if (existsSync(marker) && readFileSync(marker, "utf8").trim() === sha) {
-    log(`[case-data] .case-data/ already at ${sha}; nothing to fetch`);
-    return finish(true, "up-to-date", sha, true);
+  if (existsSync(out)) {
+    if (verifyCaseData(out, sha)) {
+      log(`[case-data] .case-data/ already at ${sha} and matches its manifest; nothing to fetch`);
+      return finish(true, "up-to-date", sha, true);
+    }
+    // The SHA marker alone is not trusted: a reused, partial or edited copy is removed and fetched again.
+    if (existsSync(marker) && readFileSync(marker, "utf8").trim() === sha) {
+      warn(`[case-data] .case-data/ is marked ${sha} but does not match its manifest; fetching again`);
+    }
+    rmSync(out, { recursive: true, force: true });
   }
 
   if (!token) {
@@ -101,6 +170,7 @@ export async function fetchCaseData(deps: FetchDeps = {}): Promise<FetchResult> 
     mkdirSync(staged);
     extract(archive, staged);
     writeFileSync(path.join(staged, SHA_MARKER), sha + "\n");
+    writeManifest(staged, sha);
     rmSync(out, { recursive: true, force: true });
     renameSync(staged, out);
     log(`[case-data] fetched ${CASE_DATA_REPO} at ${sha} into ${OUT_DIR}/`);
