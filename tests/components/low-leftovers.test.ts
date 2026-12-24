@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { splitCaseWithoutMirror } from "../helpers/has-solution";
 import { CasePresentation } from "@/components/game/CasePresentation";
 import { ManualContent } from "@/components/help/ManualContent";
 import { leadToastPlacement, leadToastTopBelowMeters, NewLeadToast } from "@/components/progress/NewLeadToast";
@@ -81,7 +82,9 @@ describe("#127 How to Play follows the case setting", () => {
   });
   // Never skipped (Greptile P2): loadCase resolves the solution the way the engine does (private mirror, then the
   // local cases/tallyho/solution.json, then CASE_SOLUTION_TALLYHO). If none is found, fail loudly instead of skipping.
-  it("inside Tallyho the manual says ship, never house", async () => {
+  // Step 4: Tallyho is split. Under the explicit local escape hatch with no mirror it cannot load, so skip there only;
+  // otherwise (mirror present, or CI/Vercel) it still fails loudly rather than skipping.
+  it.skipIf(splitCaseWithoutMirror("tallyho"))("inside Tallyho the manual says ship, never house", async () => {
     const c = await loadCase("tallyho").catch((e: unknown) => {
       throw new Error(
         "Tallyho could not be loaded with its solution (checked the private mirror, cases/tallyho/solution.json and CASE_SOLUTION_TALLYHO). " +

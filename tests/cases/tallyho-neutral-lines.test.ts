@@ -2,7 +2,7 @@
  * #63: leftover first-case (Blackwood) flavour in engine, AI and UI lines must not appear when Tallyho is the case.
  * Defaults without a setting keep today's exact wording (goldens pin the first case).
  */
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { confrontUnknownLine, handleConfront } from "@/ai/confront-handler";
 import { handleInterrogate } from "@/ai/interrogate-handler";
@@ -29,9 +29,11 @@ import { encodeStateToken } from "@/engine/state-token";
 import { EMOTIONS } from "@/components/effects/emotion-map";
 import { r7Verdict } from "../helpers/r7-guard";
 import { TEST_ENV } from "../helpers/grok-mock";
+import { hasLocalOrEnvSolution } from "../helpers/has-solution";
 
 // The local gitignored file, or the supported CASE_SOLUTION_TALLYHO env path.
-const HAS_SOLUTION = existsSync("cases/tallyho/solution.json") || !!process.env.CASE_SOLUTION_TALLYHO?.trim();
+// Step 4: the solution lives in the private mirror.
+const HAS_SOLUTION = hasLocalOrEnvSolution("tallyho");
 
 /** First-case flavour that must not appear on a Tallyho path. "storm" is shared and not banned. */
 const BLACKWOOD_FLAVOUR =

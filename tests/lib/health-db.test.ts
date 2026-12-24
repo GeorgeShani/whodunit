@@ -40,7 +40,7 @@ describe("GET /api/health", () => {
 
   it("unconfigured", async () => {
     delete process.env.DATABASE_URL;
-    expect(await get()).toEqual({ status: 200, body: { ok: true, runtimeCache: "memory", db: "unconfigured", caseData: { blackwood: "missing", tallyho: "public" } }, cache: "no-store" });
+    expect(await get()).toEqual({ status: 200, body: { ok: true, runtimeCache: "memory", db: "unconfigured", caseData: { blackwood: "missing", tallyho: "missing" } }, cache: "no-store" });
   });
   it("unreachable (the real client against a closed port), still 200, and nothing about the URL", async () => {
     process.env.DATABASE_URL = "postgres://nobody@127.0.0.1:9/none";
@@ -52,7 +52,7 @@ describe("GET /api/health", () => {
     vi.resetModules();
     const execute = vi.fn(async () => [{ "?column?": 1 }]);
     vi.doMock("@/db/client", () => ({ getDb: () => ({ execute }), dbConfigured: () => true, closeDb: async () => {} }));
-    expect((await get()).body).toEqual({ ok: true, runtimeCache: "memory", db: "ok", caseData: { blackwood: "missing", tallyho: "public" } });
+    expect((await get()).body).toEqual({ ok: true, runtimeCache: "memory", db: "ok", caseData: { blackwood: "missing", tallyho: "missing" } });
     expect(execute).toHaveBeenCalledTimes(1);
   });
 });
@@ -71,11 +71,11 @@ describe("GET /api/health caseData (case-split step 2)", () => {
     if (prevData === undefined) delete process.env.CASE_DATA_DIR;
     else process.env.CASE_DATA_DIR = prevData;
   });
-  it("reports public for unsplit cases and missing for a split case when there is no private mirror", async () => {
+  it("reports missing for split cases when there is no private mirror", async () => {
     process.env.CASE_DATA_DIR = "/nonexistent/whodunit-no-mirror";
     const { GET } = await import("@/app/api/health/route");
     const body = await (await GET()).json();
-    expect(body.caseData).toEqual({ blackwood: "missing", tallyho: "public" });
+    expect(body.caseData).toEqual({ blackwood: "missing", tallyho: "missing" });
   });
   it("reports private for a case whose private data is in the mirror, names only", async () => {
     const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("node:fs");
@@ -85,10 +85,12 @@ describe("GET /api/health caseData (case-split step 2)", () => {
     try {
       mkdirSync(path.join(mirror, "cases", "blackwood"), { recursive: true });
       writeFileSync(path.join(mirror, "cases", "blackwood", "case.json"), "{}");
+      mkdirSync(path.join(mirror, "cases", "tallyho"), { recursive: true });
+      writeFileSync(path.join(mirror, "cases", "tallyho", "case.json"), "{}");
       process.env.CASE_DATA_DIR = mirror;
       const { GET } = await import("@/app/api/health/route");
       const body = await (await GET()).json();
-      expect(body.caseData).toMatchObject({ blackwood: "private", tallyho: "public" });
+      expect(body.caseData).toMatchObject({ blackwood: "private", tallyho: "private" });
     } finally {
       rmSync(mirror, { recursive: true, force: true });
     }

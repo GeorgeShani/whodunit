@@ -66,7 +66,10 @@ function missingSolutionExcludes(): string[] {
   } catch {}
   const blackwoodSplit = Array.isArray(splitNow) && splitNow.includes("blackwood");
   if (!hasLocalOrEnvSolution("blackwood") && !missing.includes("blackwood") && (!blackwoodSplit || allowMissing)) missing.push("blackwood");
-  if (!hasLocalOrEnvSolution("tallyho")) missing.push("tallyho");
+  // Greptile P2 (#134): a split Tallyho is missing only when its mirror data is absent (already in missing under the escape hatch);
+  // with a complete mirror its solution comes from the mirror, so mirror-backed tests must run.
+  const tallyhoSplit = Array.isArray(splitNow) && splitNow.includes("tallyho");
+  if (!hasLocalOrEnvSolution("tallyho") && !missing.includes("tallyho") && (!tallyhoSplit || allowMissing)) missing.push("tallyho");
   if (!missing.length) return [];
   const re = new RegExp(`load(?:Playable)?Case\\(\\s*["'](?:${missing.join("|")})["']`);
   const excludes: string[] = [];

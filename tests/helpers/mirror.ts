@@ -34,10 +34,13 @@ export function requireBlackwoodMirror(what = "Blackwood's private data"): strin
   const root = mirrorForCopies();
   if (root && existsSync(path.join(root, "cases", "blackwood", "timeline.json"))) return root;
   if (allowMissingSplit()) return undefined;
+  // Greptile P2 (#134): name the case the missing file belongs to, not always Blackwood.
+  const tallyho = /tallyho/i.test(what);
+  const caseName = tallyho ? "Tallyho" : "Blackwood";
   throw new Error(
-    `${what} is missing: Blackwood is in case-data.split.json and its private mirror is not available. ` +
+    `${what} is missing: ${caseName} is in case-data.split.json and its private mirror is not available. ` +
       "Fix: set CASE_DATA_DIR to a checkout of GeorgeShani/whodunit-cases, or fetch it (scripts/fetch-case-data.ts with CASE_DATA_TOKEN). " +
-      "For local Tallyho-only work, CASE_DATA_ALLOW_MISSING_SPLIT=1 skips these tests instead (ignored in CI and on Vercel).",
+      `For local work without the ${tallyho ? "Tallyho" : "Blackwood"} mirror, CASE_DATA_ALLOW_MISSING_SPLIT=1 skips these tests instead (ignored in CI and on Vercel).`,
   );
 }
 

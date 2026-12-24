@@ -34,8 +34,8 @@ describe("case-data.lock and case-data.split.json parsing", () => {
   it.each(["", "abc", "A".repeat(40), "a".repeat(39), SHA + " extra", "main"])("lock rejects %j", (bad) => {
     expect(() => parseLock(bad)).toThrow(/case-data\.lock/);
   });
-  it("split list: the committed file lists blackwood since the Blackwood split", () => {
-    expect(parseSplitList(readFileSync("case-data.split.json", "utf8"))).toEqual(["blackwood"]);
+  it("split list: the committed file lists blackwood and tallyho since the Tallyho split", () => {
+    expect(parseSplitList(readFileSync("case-data.split.json", "utf8"))).toEqual(["blackwood", "tallyho"]);
     expect(parseSplitList('["tallyho", "blackwood", "blackwood"]')).toEqual(["blackwood", "tallyho"]);
   });
   it.each(["{}", '["Blackwood"]', '["_placeholder"]', "[1]", '"blackwood"'])("split list rejects %j", (bad) => {
@@ -351,17 +351,21 @@ describe("hard failure for split cases (loader) and the health flag", () => {
   void loadPlayableCase;
 
   it("a listed split case without private data makes the loader throw instead of falling back", async () => {
-    await withRoot(["blackwood"], null, async (loader) => {
+    await withRoot(["blackwood", "tallyho"], null, async (loader) => {
+      await expect(loader.validateCase("tallyho")).rejects.toThrow(/Private case data for "tallyho" is missing/);
       await expect(loader.validateCase("blackwood")).rejects.toThrow(/Private case data for "blackwood" is missing/);
-      // A case not on the list still loads from the public files.
-      expect((await loader.validateCase("tallyho")).data ?? (await loader.validateCase("tallyho")).playable).toBeTruthy();
+      // Step 4: with tallyho listed too, its missing private data fails the same way.
+      // A case not on the list is never refused for missing private data (it loads from the public files).
+      const ph = await loader.validateCase("_placeholder");
+      expect(ph.data ?? ph.playable).toBeTruthy();
     });
   });
 
   it("empty split list: a case not on the list loads as before even with no private data", async () => {
     await withRoot([], null, async (loader) => {
-      const r = await loader.validateCase("tallyho");
-      expect(r.data ?? r.playable).toBeTruthy();
+      // Not refused for missing private data: the public files are read as before.
+      const ph = await loader.validateCase("_placeholder");
+      expect(ph.data ?? ph.playable).toBeTruthy();
     });
   });
 
