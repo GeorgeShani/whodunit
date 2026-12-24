@@ -13,7 +13,7 @@ import type { LoadedCase } from "@/engine/case-schema";
 import { CaseEnvelopeSchema } from "@/engine/case-schema";
 import { takeHint } from "@/engine/hints";
 import { createInitialGameState } from "@/engine/game-state";
-import { CaseAudioSchema, contrastFailures, contrastRatio, DEFAULT_PALETTE, inSetting, publicSetting, resolvePalette, ThemeSchema } from "@/engine/presentation";
+import { CaseAudioSchema, contrastFailures, contrastRatio, DEFAULT_PALETTE, inSetting, publicSetting, resolvePalette, ThemeSchema, themeStyle } from "@/engine/presentation";
 import { checkPresentation, checkPresentationAssets } from "@/engine/presentation-validation";
 import { getPublicCaseView } from "@/engine/public-view";
 import { encodeStateToken } from "@/engine/state-token";
@@ -36,6 +36,8 @@ describe("theme palette", () => {
     const css = readFileSync("app/globals.css", "utf8");
     for (const t of ["backdrop", "paper", "ink"] as const) expect(css).toContain(`--${t}: ${DEFAULT_PALETTE[t]};`);
     expect(css).toMatch(/--accent: oklch\(90\.5% 0\.182 98\.111\);/); // Tailwind yellow-300 (#ffdf20)
+    expect(css).toContain("--stripe: #2a1650;");
+    expect(css).toContain("--stage: #3b1d6e;");
     expect(contrastRatio("#000000", "#ffffff")).toBeCloseTo(21, 5);
   });
   it("every case's palette passes the contrast check, and its theme and audio files exist", async () => {
@@ -203,5 +205,24 @@ describe("per-case audio (Q14): rooms and the case folder", () => {
     const rooms = Object.fromEntries(t.locations.map((l) => [l.id, l.id === "engine-room" ? "bed_engine_room" : l.id === "boat-deck" ? "bed_ship_deck" : "bed_ship_interior"]));
     const c = { ...t, audio: CaseAudioSchema.parse({ beds: { intro: "bed_ship_interior" }, rooms }) } as LoadedCase;
     expect(checkPresentationAssets(c, { exists: (p) => assetExists(p), cueNames: Object.keys(CUES) })).toEqual([]);
+  });
+});
+
+describe("themeStyle derived washes (#63)", () => {
+  it("no theme leaves :root defaults (empty style)", () => {
+    expect(themeStyle(undefined)).toEqual({});
+    expect(themeStyle({})).toEqual({});
+  });
+  it("a case backdrop paints --background/--stripe/--stage from that colour, not the first-case purple", () => {
+    const css = themeStyle({
+      palette: { backdrop: "#0c1a2e", paper: "#f6ecd2", ink: "#16120e", accent: "#f2a93b" },
+    });
+    expect(css["--backdrop"]).toBe("#0c1a2e");
+    expect(css["--background"]).toBe("#0c1a2e");
+    expect(css["--stripe"]).toMatch(/^#[0-9a-f]{6}$/);
+    expect(css["--stage"]).toMatch(/^#[0-9a-f]{6}$/);
+    expect(css["--stripe"]).not.toBe("#2a1650");
+    expect(css["--stage"]).not.toBe("#3b1d6e");
+    expect(css["--accent"]).toBe("#f2a93b");
   });
 });

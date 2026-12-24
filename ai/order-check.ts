@@ -148,6 +148,20 @@ export const orderRule = (cfg: OrderConfig): string =>
     ? ORDER_RULE
     : "Say WHEN you did something with the clock time from WHAT YOU KNOW, or tie it to ONE landmark from THE EVENING IN ORDER exactly as it is listed there. Never invent a stretch of time between two landmarks and never put an event before one that comes first in that list.";
 
+/** Default retry-note examples (the first case's landmarks). Kept exact when the case uses the default list. */
+export const DEFAULT_VAGUE_RELATIVE = "a couple of minutes after the candles";
+export const DEFAULT_VAGUE_BEFORE = "before the lights went out";
+
+/** Vague time examples for retry notes: the case's own landmark labels, or the first-case wording. */
+export function vagueTimeExamples(cfg: OrderConfig): { relative: string; vague: string } {
+  if (cfg === DEFAULT_ORDER || cfg.landmarks.length < 1) {
+    return { relative: DEFAULT_VAGUE_RELATIVE, vague: DEFAULT_VAGUE_BEFORE };
+  }
+  const a = cfg.landmarks[0]!.label;
+  const b = (cfg.landmarks[1] ?? cfg.landmarks[0]!).label;
+  return { relative: `a couple of minutes after ${a}`, vague: `before ${b}` };
+}
+
 interface Mention {
   def: LandmarkDef;
   start: number;

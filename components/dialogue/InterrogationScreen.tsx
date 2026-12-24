@@ -94,7 +94,7 @@ export function InterrogationScreen({
   };
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[linear-gradient(180deg,#3b1d6e_0%,var(--backdrop)_60%,#120a24_100%)] p-3 sm:p-4 short:p-2">
+    <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[linear-gradient(180deg,var(--stage)_0%,var(--backdrop)_60%,#120a24_100%)] p-3 sm:p-4 short:p-2">
       {/* Room for the fixed mute toggle (phones) plus the HOW TO PLAY pill (sm+); the name truncates instead of wrapping (#12). */}
       <header className="mb-2 short:mb-1 flex min-w-0 items-center gap-2 pe-14 sm:mb-3 sm:gap-3 sm:pe-56">
         <CartoonButton tone="white" onClick={onBack} aria-label="Back to suspects" className="min-h-12 short:min-h-11 shrink-0 px-3 sm:px-4">

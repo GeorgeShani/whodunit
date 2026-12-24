@@ -11,6 +11,8 @@
   --paper: #fff8e7;
   --ink: #000000;
   --accent: oklch(90.5% 0.182 98.111); /* Tailwind yellow-300 */
+  --stripe: #2a1650;
+  --stage: #3b1d6e;
 }
 
 @theme inline {

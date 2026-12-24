@@ -17,6 +17,7 @@ import { isCaseClosed, systemLine, RESET_NOTICE, restoreSession, saveSession } f
 import { publicTestimonies, revealedSecretIds } from "@/engine/testimony";
 import type { GrokResult } from "./grok";
 import { isTurnUnavailable, performTurn, type AttemptHook } from "./perform-turn";
+import { settingOf } from "@/engine/presentation";
 import { answeredLine, breatherLine, displayNameOf, pronounsOf, stillAnsweringLine, unavailable, type CharacterPronouns, type Unavailable } from "./model-down";
 import type { ModelGate } from "./model-gate";
 import { claimTurn } from "./turn-lock";
@@ -189,7 +190,7 @@ async function handleInterrogateCore(json: unknown, deps: HandlerDeps): Promise<
         body: withNotice({
           response: createFallbackCharacterResponse({ seed: game.turn }),
           source: "unavailable",
-          unavailable: unavailable(turn.kind, name, game.turn, pronouns),
+          unavailable: unavailable(turn.kind, name, game.turn, pronouns, settingOf(caseData)),
           stateToken: heldToken,
           error: offline ?? turn.reason,
         }),

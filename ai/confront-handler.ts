@@ -12,7 +12,7 @@
  *  - the detective may hold up one discovered clue or revealed testimony to A
  *    in the same exchange (the ordinary present rules; it still counts as one).
  */
-import { inSetting, settingOf } from "@/engine/presentation";
+import { fillSetting, inSetting, settingOf, type PublicSetting } from "@/engine/presentation";
 import { caseIdsMatch } from "@/lib/cases";
 import type { LoadedCase, PlayableCase } from "@/engine/case-schema";
 import { confrontationCaps } from "@/engine/confront-caps";
@@ -64,6 +64,13 @@ export const CONFRONT_LINES = {
   unknown_character: "You glance around the hall. There's nobody here by that name.",
 } as const;
 
+/** Unknown-name line: the first case keeps the hall wording; a case with a setting uses its site. */
+export function confrontUnknownLine(setting?: PublicSetting): string {
+  return setting
+    ? fillSetting("You glance around {site}. There's nobody here by that name.", setting)
+    : CONFRONT_LINES.unknown_character;
+}
+
 export async function handleConfront(json: unknown, deps: ConfrontDeps): Promise<{ status: number; body: ConfrontResponseBody }> {
   const r = await handleConfrontCore(json, deps);
   return { ...r, body: attachProgress(deps.caseData, json, r.body, deps) };
@@ -83,7 +90,7 @@ async function handleConfrontCore(json: unknown, deps: ConfrontDeps): Promise<{ 
   const a = caseData.characters.find((c) => c.id === aId);
   const b = caseData.characters.find((c) => c.id === bId);
   if (!a || !b || !game.characters[aId] || !game.characters[bId]) {
-    return { status: 404, body: base({ lines: [], line: CONFRONT_LINES.unknown_character, error: "unknown_character" }) };
+    return { status: 404, body: base({ lines: [], line: confrontUnknownLine(settingOf(caseData)), error: "unknown_character" }) };
   }
   // Presenting in a confrontation: the same checks as in an interrogation, before anything is spent.
   const presentError =
@@ -125,7 +132,7 @@ async function handleConfrontCore(json: unknown, deps: ConfrontDeps): Promise<{ 
       // Face-to-face pressure was applied to the in-memory game above; if the model cannot answer it is all thrown away.
       const down = (kind: "busy" | "quiet", reason: string): { status: number; body: ConfrontResponseBody } => ({
         status: 503,
-        body: base({ lines: [], line: confrontDownLine(kind, a.name, b.name), unavailable: { kind, line: confrontDownLine(kind, a.name, b.name) }, error: offline ?? reason, stateToken: heldToken }),
+        body: base({ lines: [], line: confrontDownLine(kind, a.name, b.name, settingOf(caseData)), unavailable: { kind, line: confrontDownLine(kind, a.name, b.name, settingOf(caseData)) }, error: offline ?? reason, stateToken: heldToken }),
       });
 
       // 1. A answers the detective, in front of B.

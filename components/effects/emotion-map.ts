@@ -107,7 +107,7 @@ export const EMOTIONS: Record<Emotion, EmotionSpec> = {
   amused: { poses: ["smug", "talking"], emoji: "😄", badge: "bg-white" },
   flustered: { poses: ["nervous", "shocked"], emoji: "😳", badge: "bg-pink-300" },
   suspicious: { poses: ["smug", "angry"], emoji: "🤨", badge: "bg-violet-300" },
-  shocked: { poses: ["shocked", "nervous"], emoji: "😲", badge: "bg-yellow-300" },
+  shocked: { poses: ["shocked", "nervous"], emoji: "😲", badge: "bg-accent" },
   panicked: { poses: ["shocked", "nervous"], emoji: "🫨", badge: "bg-lime-300" },
   relieved: { poses: ["neutral", "talking"], emoji: "😮‍💨", badge: "bg-white" },
 };
