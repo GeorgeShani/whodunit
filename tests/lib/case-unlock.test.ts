@@ -20,6 +20,7 @@ import { caseUnlocks, listPublicCaseIds } from "@/engine/case-registry";
 import { checkCaseReferences, checkUnlockGraph } from "@/engine/case-validation";
 import { isUnlocked, markSolved, readSolved, resetSolvedMemory, SOLVED_KEY } from "@/lib/solved-store";
 import { FIXTURES_DIR } from "../helpers/fixture";
+import { splitCaseWithoutMirror } from "../helpers/has-solution";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -96,9 +97,9 @@ describe("unlock graph (V31)", () => {
     const c = await loadCase("fixture-manor", FIXTURES_DIR);
     expect(checkCaseReferences({ ...c, unlockedBy: ["fixture-manor"] }).map((i) => i.path)).toContain("unlockedBy.0");
   });
-  it("the repo's own cases form a valid graph and the first case is open to everyone", async () => {
+  it.skipIf(splitCaseWithoutMirror("blackwood"))("the repo's own cases form a valid graph and the first case is open to everyone", async () => {
     const ids = listPublicCaseIds();
-    const cases = await Promise.all(ids.map((id) => loadPlayableCase(id)));
+    const cases = await Promise.all(ids.filter((id) => !splitCaseWithoutMirror(id)).map((id) => loadPlayableCase(id)));
     expect(checkUnlockGraph(cases)).toEqual([]);
     expect(cases.find((c) => c.id === "blackwood")?.unlockedBy).toBeUndefined();
   });

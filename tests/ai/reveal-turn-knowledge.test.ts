@@ -68,10 +68,12 @@ describe("#51 reveal turn: the secret's own canon time is allowed", () => {
 
   it("core guilt is never unlocked by a pending reveal: the culprit's covered facts stay withheld", () => {
     const g = fresh();
-    const victoria = c.characters.find((x) => x.id === "victoria")!;
-    const covered = coreGuiltFactIds(c, victoria);
-    const all = victoria.secrets.map((s) => s.id);
-    const ctx = buildCharacterContext({ caseData: c, game: g }, "victoria", { revealingSecretIds: all });
+    // #131: the culprit is read from the loaded solution, not named here.
+    const culpritId = c.solution.murdererId;
+    const culprit = c.characters.find((x) => x.id === culpritId)!;
+    const covered = coreGuiltFactIds(c, culprit);
+    const all = culprit.secrets.map((s) => s.id);
+    const ctx = buildCharacterContext({ caseData: c, game: g }, culpritId, { revealingSecretIds: all });
     for (const id of covered) expect(ctx.knowledge.map((k) => k.id)).not.toContain(id);
     expect(ctx.secrets).toEqual([]);
   });

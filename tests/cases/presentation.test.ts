@@ -22,6 +22,7 @@ import { assetExists } from "@/lib/case-art";
 import { caseAudioFiles } from "@/lib/case-audio.server";
 import { FIXTURES_DIR } from "../helpers/fixture";
 import { TEST_ENV } from "../helpers/grok-mock";
+import { splitCaseWithoutMirror } from "../helpers/has-solution";
 
 let hl: LoadedCase;
 beforeAll(async () => {
@@ -41,7 +42,7 @@ describe("theme palette", () => {
     expect(contrastRatio("#000000", "#ffffff")).toBeCloseTo(21, 5);
   });
   it("every case's palette passes the contrast check, and its theme and audio files exist", async () => {
-    for (const id of listPublicCaseIds()) {
+    for (const id of listPublicCaseIds().filter((id) => !splitCaseWithoutMirror(id))) {
       const c = await loadPlayableCase(id);
       expect(contrastFailures(resolvePalette(c.theme)), id).toEqual([]);
       expect(checkPresentationAssets(c, { exists: (p) => assetExists(p), cueNames: Object.keys(CUES) }), id).toEqual([]);

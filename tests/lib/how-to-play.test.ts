@@ -12,6 +12,7 @@ import { HINT_COOLDOWN_TURNS } from "@/engine/hints";
 import { STRESS_BANDS } from "@/engine/stress";
 import { manualText, parseInline, parseManual, type Manual } from "@/lib/how-to-play";
 import { getManual, HOW_TO_PLAY_PATH } from "@/lib/how-to-play.server";
+import { splitCaseWithoutMirror } from "../helpers/has-solution";
 
 let manual: Manual;
 let text: string;
@@ -71,7 +72,7 @@ describe("parseManual (docs/HOW_TO_PLAY.md is the single source)", () => {
 
 describe("spoiler-free and case-agnostic", () => {
   it("names nothing from any public case (people, victim, rooms, clues, motives)", async () => {
-    for (const id of listPublicCaseIds()) {
+    for (const id of listPublicCaseIds().filter((id) => !splitCaseWithoutMirror(id))) {
       const c = await getPublicCase(id);
       const titles = new Set(["Lord", "Lady", "Mister", "Miss", "Dame", "Captain", "Chief", "Great", "Commodore", "Chef", "Doctor", "Professor", "Sir", "Madam", "Master"]);
       const names = [
