@@ -245,7 +245,7 @@ function checkReplyRules(r: GuardReply, g: GuardInput): GuardVerdict | null {
   if (!res.ok) {
     return {
       reason: "unknown_time",
-      note: `You stated a time you do not know (${res.offending.map((x) => `"${x}"`).join(", ")}). Use only times from WHAT YOU KNOW or your stories, and only the time on the line about THAT person or event, or stay vague ("I couldn't say, sir"). Do not work out a clock time yourself: if it is not listed, say it relative to a listed event ("${vagueTimeExamples(caseWorld(g.caseData).order).relative}").`,
+      note: `You stated a time you do not know (${res.offending.map((x) => `"${x}"`).join(", ")}). Use only times from WHAT YOU KNOW or your stories, and only the time on the line about THAT person or event, or stay vague ("I couldn't say, sir"). Do not work out a clock time yourself: if it is not listed, say it relative to a listed event ("${vagueTimeExamples(caseWorld(g.caseData).order, g.ctx).relative}").`,
       detail: res.offending.join(","),
     };
   }
@@ -254,7 +254,7 @@ function checkReplyRules(r: GuardReply, g: GuardInput): GuardVerdict | null {
   if (evMiss.length) {
     return {
       reason: "event_time",
-      note: `You put the wrong clock time on an event (${evMiss.map((m) => `"${m.text}"`).join(", ")}). Give an event only the time listed for THAT event in WHAT YOU KNOW or ALREADY ADMITTED; if no time is listed for it, do not put a clock time on it at all: say it vaguely ("that evening", "${vagueTimeExamples(caseWorld(g.caseData).order).vague}") or relative to a listed event.`,
+      note: `You put the wrong clock time on an event (${evMiss.map((m) => `"${m.text}"`).join(", ")}). Give an event only the time listed for THAT event in WHAT YOU KNOW or ALREADY ADMITTED; if no time is listed for it, do not put a clock time on it at all: say it vaguely ("that evening", "${vagueTimeExamples(caseWorld(g.caseData).order, g.ctx).vague}") or relative to a listed event.`,
       detail: evMiss.map((m) => `${m.text}@${m.eventIds.join("|")}`).join(",").slice(0, 160),
     };
   }

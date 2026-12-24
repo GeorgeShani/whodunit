@@ -14,7 +14,13 @@ import {
   stillDownLine,
   unavailable,
 } from "@/ai/model-down";
-import { orderConfig, orderRule, vagueTimeExamples, DEFAULT_VAGUE_BEFORE, DEFAULT_VAGUE_RELATIVE } from "@/ai/order-check";
+import {
+  orderConfig,
+  orderRule,
+  vagueTimeExamples,
+  DEFAULT_VAGUE_BEFORE,
+  DEFAULT_VAGUE_RELATIVE,
+} from "@/ai/order-check";
 import { settingOf, themeStyle } from "@/engine/presentation";
 import { loadCase } from "@/engine/case-loader";
 import type { LoadedCase } from "@/engine/case-schema";
@@ -24,7 +30,8 @@ import { EMOTIONS } from "@/components/effects/emotion-map";
 import { r7Verdict } from "../helpers/r7-guard";
 import { TEST_ENV } from "../helpers/grok-mock";
 
-const HAS_SOLUTION = existsSync("cases/tallyho/solution.json");
+// The local gitignored file, or the supported CASE_SOLUTION_TALLYHO env path.
+const HAS_SOLUTION = existsSync("cases/tallyho/solution.json") || !!process.env.CASE_SOLUTION_TALLYHO?.trim();
 
 /** First-case flavour that must not appear on a Tallyho path. "storm" is shared and not banned. */
 const BLACKWOOD_FLAVOUR =
@@ -155,12 +162,19 @@ describe.skipIf(!HAS_SOLUTION)("Tallyho paths drop first-case flavour (#63)", ()
     const unknown = r7Verdict(c, "bilge", "I was in the galley at seventeen minutes past eight, detective.");
     expect(unknown?.reason, unknown?.note).toBe("unknown_time");
     assertNeutral(unknown!.note, "unknown_time note");
-    expect(unknown!.note).toContain("a couple of minutes after the Commodore goes to polish his Speech");
+    // Bilge does not know the first landmark, so his note names the first landmark he does know.
+    expect(unknown!.note).not.toContain("the Commodore goes to polish his Speech");
+    expect(unknown!.note).toContain("a couple of minutes after the squall hits (the ship heels to starboard)");
 
     const ev = r7Verdict(c, "bilge", "The squall hits at 22:38.");
     expect(ev?.reason, ev?.note).toBe("event_time");
     assertNeutral(ev!.note, "event_time note");
-    expect(ev!.note).toContain("before the squall hits (the ship heels to starboard)");
+    expect(ev!.note).toContain("before the Great Lurch (the big wave; the ship swings over to port)");
+
+    // A speaker who knows the first landmark still gets it.
+    const known = r7Verdict(c, "gherkina", "I was in the galley at seventeen minutes past eight, detective.");
+    expect(known?.reason, known?.note).toBe("unknown_time");
+    expect(known!.note).toContain("a couple of minutes after the Commodore goes to polish his Speech");
   });
 });
 
