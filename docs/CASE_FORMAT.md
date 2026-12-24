@@ -224,9 +224,9 @@ Patterns are regex sources (case-insensitive, at most 600 characters, no nested 
   "source": "witnessed | heard | told | inferred | canonical",   // optional, default "canonical"
   "confidence": 0.8,                    // optional 0–1, default 1
   "hiddenUntil": {                      // optional explicit hiding (see "Knowledge gate")
-    "secretIds": ["s-archibald-false-alibi"],   // any character's secret ids…
-    "lieIds": ["l-archibald-together"],         // …and/or any character's lie ids (need to be unique case-wide)
-    "evidenceIds": ["heel-chart"]               // …and/or evidence ids: unlocks when any listed clue is found or shown
+    "secretIds": ["<secret-id>"],              // any character's secret ids…
+    "lieIds": ["<lie-id>"],                    // …and/or any character's lie ids (need to be unique case-wide)
+    "evidenceIds": ["<evidence-id>"]            // …and/or evidence ids: unlocks when any listed clue is found or shown
   }
 }
 ```
@@ -236,10 +236,10 @@ Patterns are regex sources (case-insensitive, at most 600 characters, no nested 
 **`hiddenUntil`.** The fact is withheld from everyone who knows it until ANY listed secret is unlocked *for that character* (they confessed it themselves, or the detective confronted them with it as testimony), ANY listed lie is broken for its owner, or ANY listed evidence is found or shown in this game (the same "found or shown" rule as `guard.gatedTopics`). A fact with `hiddenUntil` follows only this rule: the automatic links and the proximity heuristic skip it. At least one of `secretIds`, `lieIds`, or `evidenceIds` is required. Existing facts may omit `evidenceIds`.
 
 ```jsonc
-// Archibald only "remembers" the phone call once he has admitted the false alibi, or his story has cracked.
-{ "id": "ev-archibald-phone", "statement": "…", "category": "timeline", "from": "21:15", "to": "21:20",
-  "locationId": "kitchen", "involvesCharacterIds": ["archibald"],
-  "hiddenUntil": { "secretIds": ["s-archibald-false-alibi"], "lieIds": ["l-archibald-together"] } }
+// A suspect only "remembers" an event once they have admitted a related secret, or their story has cracked.
+{ "id": "<fact-id>", "statement": "…", "category": "timeline", "from": "<HH:MM>", "to": "<HH:MM>",
+  "locationId": "<location-id>", "involvesCharacterIds": ["<character-id>"],
+  "hiddenUntil": { "secretIds": ["<secret-id>"], "lieIds": ["<lie-id>"] } }
 ```
 
 ## timeline.json
@@ -255,10 +255,10 @@ When an entry has a `locationId`, **every id in `involvesCharacterIds` is presen
 
 ```jsonc
 [
-  { "id": "loc-gregory-2030", "statement": "At 20:30 Gregory is in the kitchen.", "category": "location",
-    "time": "20:30", "locationId": "kitchen", "involvesCharacterIds": ["gregory"] },
-  { "id": "ev-phone-call", "statement": "…", "category": "timeline",
-    "from": "21:15", "to": "21:20", "locationId": "servants-hall", "involvesCharacterIds": ["archibald"] }
+  { "id": "<whereabouts-id>", "statement": "At <HH:MM> <character> is in the <location>.", "category": "location",
+    "time": "<HH:MM>", "locationId": "<location-id>", "involvesCharacterIds": ["<character-id>"] },
+  { "id": "<event-id>", "statement": "…", "category": "timeline",
+    "from": "<HH:MM>", "to": "<HH:MM>", "locationId": "<location-id>", "involvesCharacterIds": ["<character-id>"] }
 ]
 ```
 
@@ -276,7 +276,7 @@ When an entry has a `locationId`, **every id in `involvesCharacterIds` is presen
                                         // No locationId and not initiallyAvailable = unreachable.
     "discoveryLine": "Aha! …",          // optional, PUBLIC; shown in the discovery sting
     "relatedFactIds": ["…"],            // optional; facts or timeline ids (engine use only)
-    "relatedCharacters": ["victoria"],  // optional; characters or the victim (engine use only)
+    "relatedCharacters": ["<character-id>"],  // optional; characters or the victim (engine use only)
     "initiallyAvailable": true,         // true = the player starts with it
     "icon": "🕯️",                       // optional emoji (1-8 chars, no plain letters) shown when there is no illustration
     "image": "silver-candlestick"       // optional legacy asset key (an illustration file name, see "Clue art")
@@ -318,32 +318,32 @@ If an image fails to load the screen falls back to the icon. `npm run validate:c
     "impulsiveness": 0.2, "empathy": 0.6, "aggression": 0.1   // all REQUIRED, 0–1
   },
   "goals": ["…"],                                      // ≥ 1
-  "knownFactIds": ["loc-reginald-2030", "f-…"],       // facts or timeline ids THIS character knows
+  "knownFactIds": ["<fact-id>", "f-…"],       // facts or timeline ids THIS character knows
   "beliefs": [ { "id": "b1", "statement": "…", "aboutFactId": "…", "isAccurate": false, "confidence": 0.7 } ],
   "secrets": [
     {
-      "id": "s-reginald-theft", "description": "…", "severity": "embarrassing | serious | damning",
+      "id": "<secret-id>", "description": "…", "severity": "embarrassing | serious | damning",
       "revealConditions": {                            // optional; omit = never auto-revealed
         "stressThreshold": 70,                         // 0–100, and/or…
-        "evidenceIds": ["burned-letter"],              // …evidence shown to this character, and/or…
-        "testimonyIds": ["s-archibald-false-alibi"],   // …testimony cards (another character's secrets) presented to this character
+        "evidenceIds": ["<evidence-id>"],              // …evidence shown to this character, and/or…
+        "testimonyIds": ["<secret-id>"],   // …testimony cards (another character's secrets) presented to this character
         "mode": "any",                                 // "any" (default) or "all" of the listed conditions
         "afterSecretIds": []                           // own secrets that must be revealed first (ordering)
       },
       "relatedFactIds": [],
-      "testimonySummary": "Reginald heard Mr Crane on the servants' telephone during the blackout.",
+      "testimonySummary": "<what the owner personally saw or heard>",
                                                        // optional, PUBLIC once revealed: the notebook's testimony card
       "coreGuilt": false                               // optional: true = the culprit's own guilt, NEVER revealed in interrogation (below)
     }
   ],
   "intendedLies": [                                    // optional authored cover stories
-    { "id": "l-reginald-pantry", "topic": "whereabouts 21:10–21:20", "aboutFactId": "loc-reginald-2115",
-      "claim": "I never left the pantry.",             // needs topic and/or aboutFactId
+    { "id": "<lie-id>", "topic": "whereabouts <HH:MM>–<HH:MM>", "aboutFactId": "<fact-id>",
+      "claim": "<the cover story>",             // needs topic and/or aboutFactId
       "brokenByEvidenceIds": ["…"],                    // optional: clues that break it when shown to this character
-      "breaksOnSecretIds": ["s-archibald-false-alibi"],// optional: testimony (anyone's revealed secret) presented to this character
-      "breaksOnFactIds": ["ev-pantry-exchange"],       // optional: presenting a revealed secret whose relatedFactIds include this fact
+      "breaksOnSecretIds": ["<secret-id>"],// optional: testimony (anyone's revealed secret) presented to this character
+      "breaksOnFactIds": ["<fact-id>"],       // optional: presenting a revealed secret whose relatedFactIds include this fact
       "breakMode": "any",                              // optional: "any" (default) one condition breaks it; "all" needs every listed one
-      "supersededBySecretIds": ["s-reginald-cash"] }   // optional: this character's OWN secrets; confessing one retires the lie (same turn)
+      "supersededBySecretIds": ["<own-secret-id>"] }   // optional: this character's OWN secrets; confessing one retires the lie (same turn)
   ],
   "relationships": [                                   // directional; target = a character or the victim
     { "targetCharacterId": "lord-blackwood", "trust": 30, "fear": 60, "affection": 10,
@@ -357,7 +357,7 @@ If an image fails to load the screen falls back to the icon. `npm run validate:c
 }
 ```
 
-**Retiring a lie by confession (`supersededBySecretIds`).** A character who confesses a secret can't keep telling the story it contradicts (e.g. admitting "I was alone in the dining room" retires "Archibald and I were together"). List those secrets, which must be the lie owner's own (the validator rejects anyone else's), in `supersededBySecretIds`. When any of them is revealed, the lie counts as broken in that same turn, whatever the `breakMode`. The prompt then lists it under DROPPED STORIES and never as MAINTAIN THIS STORY, so the model is never told both to confess and to keep the lie. Retiring a lie adds no stress and doesn't trigger the contradiction beat, because no clue broke it.
+**Retiring a lie by confession (`supersededBySecretIds`).** A character who confesses a secret can't keep telling the story it contradicts (e.g. admitting "I was alone in the dining room" retires "we were together"). List those secrets, which must be the lie owner's own (the validator rejects anyone else's), in `supersededBySecretIds`. When any of them is revealed, the lie counts as broken in that same turn, whatever the `breakMode`. The prompt then lists it under DROPPED STORIES and never as MAINTAIN THIS STORY, so the model is never told both to confess and to keep the lie. Retiring a lie adds no stress and doesn't trigger the contradiction beat, because no clue broke it.
 
 **Forbidden phrases (`forbiddenPhrases`, #46).** Optional on every character, default `[]`:
 `[{ "text": "...", "regex": false, "unlessRevealed": "<secret id>", "unlessShown": "<evidence or secret id>", "onlyAfterRevealed": ["<secret id>"], "note": "..." }]`. The guard rejects any reply
@@ -366,11 +366,11 @@ deflection). A plain `text` matches case-insensitively as whole words, with any 
 `"regex": true` it is compiled as `new RegExp(text, "i")` (native JavaScript, lookbehind allowed; an invalid regex fails
 loading). `unlessRevealed` lifts the entry once that secret of the speaker's is revealed, counting a secret revealed
 in the current exchange (so the turn that confesses it is not deflected). Since E13 it may be ANY character's secret
-(lifted once that secret is revealed anywhere in the game: "may name the broker once Archibald's embezzlement is
-out"); an unknown id is an error and a core-guilt id is a warning, since core guilt is never revealed. `unlessShown`
+(lifted once that secret is revealed anywhere in the game: "may name a detail once the related
+secret is out"); an unknown id is an error and a core-guilt id is a warning, since core guilt is never revealed. `unlessShown`
 (E13) lifts the entry once that card has been shown to the speaker: an evidence id (their evidence-shown list) or
 another character's secret id (that testimony card), the item presented in the current exchange included ("may
-repeat Gregory's sighting once shown his card"). It must be evidence or someone else's secret (an error otherwise);
+repeat a witness's sighting once shown their card"). It must be evidence or someone else's secret (an error otherwise);
 a core-guilt id is a warning. `note` is for authors and never
 reaches the model. Typical uses: an innocent over-claiming what they perceived ("I saw her strike him"), and a locked
 secret's tell-tale wording before it is revealed.
@@ -431,11 +431,7 @@ Presenting testimony to a character breaks each of their lies whose conditions n
 With `breakMode: "any"` one condition is enough; with `"all"` every listed one must hold. Each newly broken lie adds the same stress as a lie-breaking clue (+15, capped at +30 per presentation); testimony that bears on a lie without breaking it yet adds +5; presenting it again adds +2. The model is told the lie is EXPOSED and hears only the public summary, never the other character's private secret text.
 
 ```jsonc
-// characters/victoria.json: the "together all blackout" alibi cracks when Archibald's or Gregory's admission is put to her.
-{ "id": "l-victoria-together", "topic": "whereabouts during the blackout", "aboutFactId": "ev-victoria-alone",
-  "claim": "Archibald and I sat by the dining-room fire the whole blackout, darling.",
-  "brokenByEvidenceIds": ["library-key", "burned-letter"],
-  "breaksOnSecretIds": ["s-archibald-false-alibi", "s-gregory-saw-victoria"] }
+(A worked Blackwood example of a lie and what breaks it lives in the private case data (whodunit-cases).)
 ```
 
 ### Knowledge gate

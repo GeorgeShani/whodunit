@@ -237,10 +237,10 @@ Example:
 {
   "caseId": "blackwood-manor",
   "victim": "lord-blackwood",
-  "murderer": "victoria-blackwood",
-  "weapon": "silver-candlestick",
+  "murderer": "<murderer-id>",
+  "weapon": "<weapon-id>",
   "location": "library",
-  "murderTime": "21:17"
+  "murderTime": "<HH:MM>"
 }
 ```
 
@@ -288,13 +288,7 @@ Characteristics:
 
 Secret:
 
-Reginald stole money from Lord Blackwood.
-
-He did NOT murder him.
-
-He lies because he does not want the theft discovered.
-
-He witnessed part of an argument involving Victoria.
+(Reginald's secret and its relation to the crime: see the private case data (whodunit-cases).)
 
 ---
 
@@ -308,10 +302,7 @@ Characteristics:
 - Manipulative
 - Emotionally controlled
 
-The identity of the murderer, the weapon and the motive for this case are not
-recorded in this document. They live only in the server-only
-`CASE_SOLUTION_BLACKWOOD` environment variable, and in a local gitignored
-`cases/blackwood/solution.json` for authoring and tests.
+(Victoria's part in the case: see the private case data (whodunit-cases).)
 
 Primary goal:
 
@@ -335,13 +326,7 @@ Characteristics:
 
 Secret:
 
-Blackwood discovered financial misconduct involving Archibald.
-
-Archibald threatened him earlier.
-
-He did NOT murder Blackwood.
-
-This makes him an excellent red herring.
+(Archibald's secret and its relation to the crime: see the private case data (whodunit-cases).)
 
 ---
 
@@ -357,11 +342,7 @@ Characteristics:
 
 Secret:
 
-Gregory witnessed someone leaving the library.
-
-He initially refuses to clearly identify the person because he is frightened.
-
-He knows more than he initially reveals.
+(Gregory's secret and its relation to the crime: see the private case data (whodunit-cases).)
 
 ---
 
@@ -475,8 +456,8 @@ Example:
 
 ```json
 {
-  "id": "victoria-library-exit",
-  "description": "Victoria left the library shortly after 21:15.",
+  "id": "<fact-id>",
+  "description": "<a fact a character witnessed>",
   "source": "witnessed",
   "confidence": 0.95
 }
@@ -490,11 +471,11 @@ Beliefs may be incorrect.
 
 Example:
 
-Reginald believes:
+One suspect believes:
 
-> Archibald probably murdered Blackwood.
+> Another suspect probably committed the murder.
 
-That does NOT mean Archibald actually did.
+That does NOT mean the other suspect actually did.
 
 Model:
 
@@ -916,7 +897,7 @@ BAD:
 
 ```json
 {
-  "murderer": "reginald"
+  "murderer": "<character-id>"
 }
 ```
 
@@ -982,13 +963,13 @@ interface Evidence {
 Example evidence:
 
 ```text
-Silver Candlestick
+<Clue A>
 
-Muddy Footprint
+<Clue B>
 
-Burned Letter
+<Clue C>
 
-Missing Key
+<Clue D>
 
 Broken Watch
 
@@ -1003,21 +984,7 @@ Start with approximately 3–5 clues.
 
 Example:
 
-## Bloody/Suspicious Candlestick
-
-Connected to murder.
-
-## Muddy Footprint
-
-Connected to movement through the garden.
-
-## Burned Letter
-
-Reveals motive.
-
-## Missing Key
-
-Connects someone to the library.
+(The first case's clue list and what each clue connects to: see the private case data (whodunit-cases).)
 
 ---
 
@@ -1036,7 +1003,7 @@ Example:
 ```text
 Detective:
 
-Explain this burned letter.
+Explain this <clue>.
 ```
 
 Character receives evidence context.
@@ -1106,11 +1073,11 @@ Statements allow contradictions to be detected later.
 
 Example:
 
-Reginald:
+Suspect A:
 
-> Victoria left the library at approximately 21:20.
+> Suspect B left the library at approximately <time>.
 
-Victoria:
+Suspect B:
 
 > I never entered the library.
 
@@ -1152,11 +1119,11 @@ VICTORIA                    REGINALD
 
 Player introduces contradiction:
 
-> Reginald says he saw Victoria leaving the library.
+> Suspect A says they saw Suspect B leaving the library.
 
-Victoria responds.
+Suspect B responds.
 
-Reginald then receives Victoria's response.
+Suspect A then receives Suspect B's response.
 
 He reacts.
 
@@ -1218,16 +1185,16 @@ Example:
 
 ```text
 Murderer:
-Victoria
+<suspect>
 
 Weapon:
-Silver Candlestick
+<clue>
 
 Motive:
-Inheritance
+<motive>
 
 Evidence:
-Burned Letter
+<clue>
 ```
 
 This discourages random guessing.
@@ -1249,7 +1216,7 @@ Correct accusation triggers:
 Example:
 
 ```text
-Victoria:
+<Culprit>:
 
 ...
 
@@ -1257,9 +1224,7 @@ Fine.
 
 You want the truth?
 
-Blackwood planned to destroy everything I had.
-
-I couldn't let him.
+<Confession and motive>
 
 CASE CLOSED
 ```
@@ -1295,7 +1260,7 @@ Oh.
 Meanwhile:
 
 ```text
-Victoria:
+<The real culprit>:
 
 😏
 ```
@@ -1917,11 +1882,11 @@ Example:
   "victim": "lord-blackwood",
 
   "solution": {
-    "murderer": "victoria",
-    "weapon": "silver-candlestick",
+    "murderer": "<murderer-id>",
+    "weapon": "<weapon-id>",
     "location": "library",
-    "time": "21:17",
-    "motive": "inheritance"
+    "time": "<HH:MM>",
+    "motive": "<motive>"
   }
 }
 ```

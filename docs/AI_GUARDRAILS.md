@@ -4,28 +4,9 @@
 stress change and verdict. The model only voices a line. Nothing the model writes can unlock anything. A reply can
 only be **rejected**: the engine retries once with a corrective note, then plays a safe in-character deflection.
 
-## 1. Incident: Victoria confessed the murder (2026-10-08)
+## 1. Incident: a culprit confessed the murder (2026-10-08)
 
-George showed Victoria Archibald's testimony card. She answered: *"I killed Edmund with that candlestick at
-seventeen minutes past nine to stop him signing the new will..."*
-
-The game state at that point:
-- the candlestick, the key and the letter had all been shown to her;
-- `s-victoria-left-dining` and `s-victoria-new-will` were already admitted;
-- her stress was 75.
-
-Reproduced deterministically in `tests/ai/core-guilt.test.ts` ("root cause, pinned").
-
-File and line references are to the tree before the fix (`da253b4^`).
-
-| Question | Answer | Evidence |
-| --- | --- | --- |
-| (a) Did the engine reveal it, or was it a chain reveal? | **The engine revealed it, by data design. It was a single reveal, not a chain.** `s-victoria-murder` was an ordinary revealable secret. Its conditions were stress ≥ 80, all three clues shown, and both earlier secrets admitted. The card broke nothing new, because `l-victoria-together` was already broken. It only "touched" a lie, which is worth +5. That took her from 75 to 80, and `secretsToReveal` picked the murder. | `cases/blackwood/characters/victoria.json:211-226` (the conditions, present since 3bd7e2d / b71d855). `engine/interrogation.ts:28` (`relatedEvidence: 5`). `engine/interrogation.ts:140-144` (the testimony branch: `!nowBroken && touches ? +5`). `engine/interrogation.ts:160` (`secretsToReveal(ch.secrets, rt)[0]`, with no exclusion). `engine/secrets.ts:30-34` (every eligible secret, with no severity order). |
-| (b) Did the prompt leak it? | **Yes, by instruction.** The confession directive pasted the secret's description verbatim: *"She killed her husband with the silver candlestick at 21:17..."*. Every confession prompt also carried a hardcoded example: `say "21:17" as "seventeen minutes past nine"`. The murder-minute facts themselves were correctly withheld from WHAT YOU KNOW. | `ai/prompts/interrogation.ts:230` (Fix #23, 3037634). |
-| (c) Why did the canon check pass a true admission? | The time check allows every time in the reveal directive, so 21:17 was "canon". There was **no admission check of any kind**. | `ai/canon-check.ts:206` (`d.revealSecret?.description` in `canonTimes`). `ai/perform-turn.ts:91-110` (validate checked only times, event order, confrontation hygiene, outbursts and modern words). |
-
-The card's mapping was right. Archibald's card breaks only `l-victoria-together`. The bug was that the murder
-could be unlocked at all, and that nothing checked what the model said.
+In a live game, George showed the culprit another suspect's testimony card, and the culprit confessed the murder, with the weapon, the time and the motive. The root-cause analysis found that the engine itself revealed the culprit's core secret (it was an ordinary revealable secret, and the card's stress pushed it over its threshold), that the confession directive pasted that secret's description verbatim and the confession prompt carried a hardcoded murder-time example, and that no check rejected a true admission. The card's mapping was right; the bugs were that the murder could be unlocked at all, and that nothing checked what the model said. The full incident write-up, with the quoted lines, ids and file references, lives in the private case data (whodunit-cases).
 
 ## 2. Guard architecture (five layers)
 
@@ -96,7 +77,7 @@ the line concedes, or `"killing"`.
    - It rejects only links to the killing: killing or striking, the weapon used on the victim, being at the scene
      in the murder window, locking the door, or taking the key. It also rejects anyone's "I did it", "it was me"
      or "I confess to the murder".
-   - Motive admissions pass. For example: "I knew about the will and burned the letter".
+   - Motive admissions pass (a suspect admitting a motive is not a confession to the killing).
 2. **admits_core_guilt / multiple_reveals / admits_locked_secret / concedes_maintained_lie**: the model's own
    `admits` list is checked against what the engine unlocked. A self-report can only cause a rejection.
 3. **unknown_time**: every clock time must come from the character's context (`ai/canon-check.ts`).
@@ -150,11 +131,10 @@ How a rejection is handled:
 - Text signatures for "conceded a locked secret without listing it" exist only in the eval, not in the guard. The
   guard relies on `admits` plus the guilt check for that.
 - The name check covers titled and familiar forms only. A bare invented first name ("Bertie said...") is not caught.
-- A third party's public card can carry the murder minute as their own observation. For example, Gregory's
-  in-hall card says "at 21:17 he heard a thud". The audit allows this and notes it. The guilt check still blocks
-  the culprit placing herself in the library at that minute.
-- Case one's `s-victoria-locked-door` is revealable in the current data. The guilt check rejects her saying it, so
-  she deflects, but the engine still records it as admitted. Agatha's data PR (#41) flags it `coreGuilt`.
+- A third party's public card can carry the murder minute as their own observation. The audit allows this and notes it. The guilt check still blocks
+  the culprit placing themselves in the library at that minute.
+- One of case one's culprit secrets was revealable in earlier data. The guilt check rejected the culprit saying it, so
+  the culprit deflected, but the engine still recorded it as admitted. Agatha's data PR (#41) flags it `coreGuilt`.
 
 ## 4. Gremlin round 5 (#44-#49)
 
@@ -220,18 +200,18 @@ matched words, never the entry's `note`. Case one's lists are Agatha's data PR; 
 (`tests/fixtures/cases/harbor-light`) carries three samples.
 - Agatha's culprit phrases, folded into `findGuiltLeak` (culprit only): "I never meant to hurt him" (a negated
   intention to harm the victim is still an admission), self-defence / "he came at me", "I watched him fall", blood on
-  my gown/sleeves/hands, the weapon "in my hand", "I wiped it clean" / "wiped the blood", "already dead when I came
-  out", leaving the scene in the dark or by the lightning, "the gardener saw me" and "I stopped him signing". The last
+  my clothes/sleeves/hands, the weapon "in my hand", "I wiped it clean" / "wiped the blood", "already dead when I came
+  out", leaving the scene in the dark or by the lightning, and other culprit-specific admissions authored as data (they live in the private case data (whodunit-cases)). The last
   two are data-derived: `guiltProfile().witnessNames` are the other characters whose secrets cover one of the
   culprit's core-guilt facts (name, first name, aliases, role), and `motiveActs` are the gerunds after "stop/prevent
-  him" in her core-guilt secrets. Each has positive and innocent-speaker negative tests
+  him" in their core-guilt secrets. Each has positive and innocent-speaker negative tests
   (`tests/ai/guilt-agatha-phrases.test.ts`).
 
 ### #44 Event-bound times (guard)
 `ai/event-time-check.ts`, reason `event_time` (retry with "give an event only its own listed time; if none is listed,
 put no clock time on it", then the canned fallback). Spoken forms are normalised to HH:MM by `extractTimes`
 ("twenty to nine" 20:40, "a quarter past nine" 21:15, "half past eight" 20:30, "nine-seventeen" / "9.17" /
-"seventeen minutes past nine" 21:17). The **event-time map** is built from the case's facts and timeline (every entry
+"quarter past nine" 21:15). The **event-time map** is built from the case's facts and timeline (every entry
 with a time or range): cue words are the entry's id tokens (weight 2, or 1 when three or more ids share them) and its
 statement's content words (weight 1, or 0 when four or more statements share them), plus a small case-agnostic
 English phrase lexicon onto concept words ("the lights went out" -> blackout, "quarrel" -> argument, "overheard" ->
@@ -300,14 +280,12 @@ Audit of the other guard checks for the same off-by-one-exchange bug:
 - lies retired by this exchange's confession: `retiredLieIds` in the directives (prompt and `admits`): already current;
 - breakdown this exchange: the directive (`no_outburst`, prompt); `ctx.state.brokeDown` is read by no check;
 - canon times, event-time exemptions, order check, name vocabulary, jabs: were one exchange late; fixed by the above.
-Known data note: revealing `s-archibald-false-alibi` unlocks `loc-archibald-2115..2117` ("on the servants' telephone to
-his broker"), while the broker belongs to the still-locked embezzlement. The `broker` forbidden phrase catches it (one
-retry); that used to happen one exchange later, now it can happen on the reveal turn.
+Known data note: one suspect's reveal unlocks facts that mention a detail belonging to a still-locked secret. That
+suspect's forbidden phrase catches it (one retry); that used to happen one exchange later, now it can happen on the reveal turn.
 
 ### Swallowed questions (prompt + eval)
-Repro (r6 live game): right after Reginald's overheard card (stress 77), "And when exactly did you burn that letter? Half
-past eight, was it?" fired the deferred left-dining reveal (#47), and Victoria confessed it without a word about the
-letter. A first prompt fix made the opposite mistake in the recording (letter answered, confession dropped, while the
+Repro (r6 live game): right after a testimony card (high stress), a question about a clue fired a deferred
+stress reveal (#47), and the suspect confessed that secret without a word about the question asked. A first prompt fix made the opposite mistake in the recording (question answered, confession dropped, while the
 engine still committed the reveal), so the rule now asks for both, in order, within the usual length:
 - `answerTheQuestionLines` (`ai/prompts/interrogation.ts`): on a reveal with nothing presented this exchange (a deferred
   stress reveal, or a confrontation reveal), `ANSWER_AND_CONFESS`: "first take up what THE DETECTIVE NOW SAYS (answer it,
