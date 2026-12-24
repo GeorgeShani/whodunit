@@ -87,7 +87,7 @@ describe("output contract: admits", () => {
   it("a core-guilt id is rejected even if the model somehow names it", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     mockGrok({ content: goodReply({ dialogue: "You have no idea what I have done.", admits: [coreMurderSecret()] }) }, { content: goodReply({ dialogue: "I have nothing to add." }) });
-    const r = await ask("victoria", "Did you kill him?");
+    const r = await ask(c.solution.murdererId, "Did you kill him?");
     expect(rejects(warn)[0].reason).toBe("admits_core_guilt");
     expect(r.body.source).toBe("model");
   });

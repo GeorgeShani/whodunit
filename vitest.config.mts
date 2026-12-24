@@ -74,6 +74,8 @@ function missingSolutionExcludes(): string[] {
   for (const abs of walk(testsDir)) {
     const rel = path.relative(root, abs).replaceAll("\\", "/");
     if (MANUAL_SOLUTION_SKIP.has(rel)) continue;
+    // LOW (Gremlin r23): under the local escape hatch, blackwood.test.ts runs and reports itself as skipped instead of being dropped.
+    if (allowMissing && rel === "tests/cases/blackwood.test.ts") continue;
     const src = readFileSync(abs, "utf8");
     if (re.test(src)) excludes.push(rel);
   }

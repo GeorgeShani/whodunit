@@ -9,7 +9,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { loadCase, validateCase } from "@/engine/case-loader";
 import type { LoadedCase } from "@/engine/case-schema";
 import { coreGuiltFactIds, coreGuiltSecretIds } from "@/engine/core-guilt";
-import { mirrorJson } from "../helpers/mirror";
+import { allowMissingSplit, mirrorJson } from "../helpers/mirror";
+import { splitCaseWithoutMirror } from "../helpers/has-solution";
 import { knowledgeGate } from "@/engine/knowledge-gate";
 import { shouldRevealSecret } from "@/engine/secrets";
 import { isLieBroken } from "@/engine/testimony";
@@ -19,6 +20,8 @@ import type { Character, TimelineEntry } from "@/engine/types";
 // #131 (Gremlin r21): these knowledge lists tie suspects to the murder facts, so they live in the private mirror.
 const KNOWLEDGE_LISTS = mirrorJson<Record<"mustNotKnow" | "SENSITIVE" | "SAFE_IN_WINDOW", Record<string, string[]>>>("tests/data/blackwood-knowledge-lists.json", { mustNotKnow: {}, SENSITIVE: {}, SAFE_IN_WINDOW: {} });
 
+// LOW (Gremlin r23): with the local escape hatch and no mirror, this file reports itself as skipped.
+const SKIP_NO_MIRROR = allowMissingSplit() && splitCaseWithoutMirror("blackwood");
 let c: LoadedCase;
 let toMin: (t: string) => number;
 let whereabouts: Map<string, Array<[number, string]>>;
@@ -49,6 +52,7 @@ const probeMinutes = (e: TimelineEntry): number[] => {
 };
 
 beforeAll(async () => {
+  if (SKIP_NO_MIRROR) return;
   c = await loadCase("blackwood");
   toMin = (t) => gameMinutes(t, c.dayStartsAt);
   whereabouts = new Map();
@@ -66,7 +70,7 @@ beforeAll(async () => {
   ].sort((a, b) => a - b);
 });
 
-describe("Blackwood loads with the engine loader (contract v2)", () => {
+describe.skipIf(SKIP_NO_MIRROR)("Blackwood loads with the engine loader (contract v2)", () => {
   it("validateCase reports no issues", async () => {
     expect((await validateCase("blackwood")).issues).toEqual([]);
   });
@@ -98,7 +102,7 @@ describe("Blackwood loads with the engine loader (contract v2)", () => {
   });
 });
 
-describe("Blackwood timeline consistency", () => {
+describe.skipIf(SKIP_NO_MIRROR)("Blackwood timeline consistency", () => {
   it("places every suspect in exactly one place at every checkpoint", () => {
     for (const ch of c.characters) {
       for (const m of checkpoints) {
@@ -158,7 +162,7 @@ describe("Blackwood timeline consistency", () => {
   });
 });
 
-describe("Blackwood knowledge boundaries", () => {
+describe.skipIf(SKIP_NO_MIRROR)("Blackwood knowledge boundaries", () => {
   it("nobody knows a located timeline entry from somewhere they weren't", () => {
     for (const ch of c.characters) {
       for (const id of ch.knownFactIds) {
@@ -211,7 +215,7 @@ describe("Blackwood knowledge boundaries", () => {
   });
 });
 
-describe("Blackwood characters: relationships, beliefs and secrets", () => {
+describe.skipIf(SKIP_NO_MIRROR)("Blackwood characters: relationships, beliefs and secrets", () => {
   it("every suspect has a relationship toward every other suspect and the victim", () => {
     const people = [...c.characters.map((ch) => ch.id), c.victim.id];
     for (const ch of c.characters) {
@@ -281,7 +285,7 @@ describe("Blackwood characters: relationships, beliefs and secrets", () => {
  * linked to one of that character's LOCKED secrets (relatedFactIds) or UNEXPOSED
  * lies (aboutFactId); everything else reaches the model as-is (engine/knowledge-gate.ts).
  */
-describe("Blackwood knowledge gating (QA #6, #7)", () => {
+describe.skipIf(SKIP_NO_MIRROR)("Blackwood knowledge gating (QA #6, #7)", () => {
   /** Known facts that would give a secret away or contradict a lie if the model saw them unguarded. */
   const SENSITIVE: Record<string, string[]> = KNOWLEDGE_LISTS.SENSITIVE;
   /** Known, character-involving entries inside the blackout window (21:13-21:22) that are safe to show: they match the cover story. */
@@ -422,7 +426,7 @@ describe("Blackwood knowledge gating (QA #6, #7)", () => {
 });
 
 /** QA #7: free text reaches the model verbatim, so it must read as the cover story, never the truth. */
-describe("Blackwood free text tells no secrets", () => {
+describe.skipIf(SKIP_NO_MIRROR)("Blackwood free text tells no secrets", () => {
   const TELLTALE = /\b(alibi|secret|theft|steal|stole|embezzl|telephon|phone|hidden money|what he saw|overheard|new will|prison|never left|hated him)\b/i;
   it("goals, personality and relationship notes contain no giveaway wording", () => {
     for (const ch of c.characters) {
@@ -439,7 +443,7 @@ describe("Blackwood free text tells no secrets", () => {
 });
 
 /** Testimony: revealed secrets become notebook cards that break other suspects' lies (docs/CASE_FORMAT.md). */
-describe("Blackwood testimony", () => {
+describe.skipIf(SKIP_NO_MIRROR)("Blackwood testimony", () => {
   const secretOf = (id: string) => c.characters.flatMap((ch) => ch.secrets.map((s) => ({ s, owner: ch }))).find((x) => x.s.id === id)!;
 
   it("has public summaries for every testimony secret, none for the murder or the locked-door admission", () => {
@@ -514,7 +518,7 @@ describe("Blackwood testimony", () => {
   });
 });
 
-describe("Blackwood reveal paths: stress and evidence", () => {
+describe.skipIf(SKIP_NO_MIRROR)("Blackwood reveal paths: stress and evidence", () => {
   const secret = (id: string) => byId("victoria").secrets.find((s) => s.id === id)!;
   const coreSecrets = () => byId(c.solution.murdererId).secrets.filter((s) => coreGuiltSecretIds(c).has(s.id));
   const st = (stress: number, evidenceShownIds: string[] = [], revealedSecretIds: string[] = []) => ({ stress, evidenceShownIds, revealedSecretIds });
@@ -551,7 +555,7 @@ describe("Blackwood reveal paths: stress and evidence", () => {
 });
 
 /** Round 2 (Gremlins #26 and #27, Dexter's data notes). */
-describe("Blackwood round 2: Archibald's order of events (#26)", () => {
+describe.skipIf(SKIP_NO_MIRROR)("Blackwood round 2: Archibald's order of events (#26)", () => {
   const entry = (id: string) => c.timeline.find((e) => e.id === id)!;
   const lieOf = (cid: string, id: string) => byId(cid).intendedLies.find((l) => l.id === id)!;
   const secretOf = (cid: string, id: string) => byId(cid).secrets.find((s) => s.id === id)!;
@@ -611,7 +615,7 @@ describe("Blackwood round 2: Archibald's order of events (#26)", () => {
   });
 });
 
-describe("Blackwood round 2: Dexter's data notes", () => {
+describe.skipIf(SKIP_NO_MIRROR)("Blackwood round 2: Dexter's data notes", () => {
   const secretOf = (cid: string, id: string) => byId(cid).secrets.find((s) => s.id === id)!;
 
   it("s-victoria-left-dining says she LEFT, not that she sat alone", () => {
@@ -694,7 +698,7 @@ describe("Blackwood round 2: Dexter's data notes", () => {
   });
 });
 
-describe("Blackwood round 2: pair material for confrontations (#27)", () => {
+describe.skipIf(SKIP_NO_MIRROR)("Blackwood round 2: pair material for confrontations (#27)", () => {
   const TELLTALE = /\b(alibi|secret|theft|steal|stole|embezzl|telephon|phone|hidden money|what he saw|overheard|new will|prison|never left|hated him)\b/i;
   const ids = ["victoria", "archibald", "reginald", "gregory"];
   const rel = (a: string, b: string) => byId(a).relationships.find((r) => r.targetCharacterId === b)!;
@@ -768,3 +772,9 @@ describe("Blackwood round 2: pair material for confrontations (#27)", () => {
     }
   });
 });
+
+if (SKIP_NO_MIRROR) {
+  describe.skip("Blackwood case tests (private mirror missing; CASE_DATA_ALLOW_MISSING_SPLIT=1)", () => {
+    it("needs the private mirror", () => {});
+  });
+}

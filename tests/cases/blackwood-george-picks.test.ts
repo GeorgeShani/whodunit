@@ -29,7 +29,7 @@ describe("pick 1: Victoria's decoy motive (unhappy marriage) is offered, suggest
     expect(c.motives.some((m) => m.id === c.solution.motiveId)).toBe(true);
   });
   const acc = (motiveId: string) => ({ murdererId: c.solution.murdererId, weaponId: c.solution.weaponId, motiveId, keyEvidenceIds: [...c.solution.keyEvidenceIds], keyTestimonyIds: ["s-gregory-saw-victoria"] });
-  it("right person, decoy motive: a loss whose ending is the same as any other loss for Victoria and names nothing", () => {
+  it("the solution's murderer with a decoy motive: a loss whose ending is the same as any other loss for that suspect and names nothing", () => {
     const g = gradeAccusation(c.solution, acc("unhappy-marriage"));
     expect(g.won).toBe(false);
     expect(g.murdererCorrect).toBe(true);
