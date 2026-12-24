@@ -6,7 +6,7 @@
 | **Branch** | `docs/case-two-plan` (base `main` at `5cdc9d4`; it includes progression `5831a5e..4709822`, the UI `5610094`, the Blackwood progression data #36 and `docs/CASE_AUTHORING.md` #35) |
 | **Inputs** | `docs/cases/TALLYHO_DESIGN.md` (#33), `docs/BLACKWOOD_PROGRESSION_PROPOSAL.md` (#32, now built), `docs/CASE_AUTHORING.md` (#35), `docs/CASE_FORMAT.md` ("Progression"), `docs/MASTER_PLAN.md`, `docs/ART_BIBLE.md`, `docs/SOUND_NOTES.md`, and the code under `engine/`, `ai/`, `components/`, `lib/`, `app/`, `scripts/`, `cases/`, `tests/` |
 | **Direction** | WHODUNIT?! is a real public game. Favour robustness and polish over demo shortcuts. Case two ships only on George's signal. |
-| **Spoilers** | This plan names Tallyho *mechanics* (a staged watch, a recording, a ship that changes its list) because the work depends on them. It does not name the culprits; it says "doer" and "stager". The full solution stays in `docs/cases/TALLYHO_DESIGN.md`. |
+| **Spoilers** | This plan describes Tallyho *mechanics* only as far as the feature modules need them. It does not name the culprits; it says "doer" and "stager". Case-specific values in the examples below are placeholders; the originals live in the private case data (whodunit-cases). The full solution lives in the private case data (whodunit-cases) too. |
 
 **Evidence base.** Every claim cites a file and function I read on `main` at `5cdc9d4`. Two numbers I measured with throw-away scripts at the earlier base `09e4962` (not committed): token size and prompt size (F5, F14). Progression added no token fields (its only `state-token.ts` change is the optional `keyTestimonyIds` on a stored accusation), so the token numbers still apply. Where something is a recommendation or an unmeasured estimate, it says so.
 
@@ -21,7 +21,7 @@
 **What case two still needs from the engine.** Progression (gated rooms and clues, leads, the accuse gate, key clues and key testimony) is **done**, and Blackwood already uses it (nine leads, fastest legal path 10 actions, `tests/cases/blackwood-progression.test.ts`). What is missing:
 
 1. **A second culprit** in grading, the accusation, the endings and the validator.
-2. **A "the clock lies" mechanic** (a staged watch and a recording) that the model cannot undermine, and a **ship-list proof** panel.
+2. **A "the clock lies" mechanic** (staged times) that the model cannot undermine, and a **ship-list proof** panel.
 3. **A 6-suspect UI** and a confrontation system that works for 15 pairs.
 4. **Per-case presentation:** era/voice text, a theme, order-of-events landmarks, a clue-art resolver and per-case audio. Today these are Blackwood's, hard-wired.
 5. **Authoring tooling:** a scaffold command, one validator that catches everything (today the story checks live in Blackwood's tests), and a case-test template.
@@ -182,16 +182,16 @@ Still phase 5: the picker UI and the role wording, `AccuseVerdict`/`SolutionReve
 - **Wire format.** `AccusationDraft.accompliceId` is `string | null | undefined`: `undefined` = not answered (client blocks submit), `null` = "No one helped", an id = that suspect. `validateAccusationDraft` (`engine/accuse-schema.ts`) fails with "Say whether anyone helped." on `undefined`. The new client always sends `accompliceId` as an id or `null`; the server treats an absent field (an old tab, an old test) as `null`, so single-culprit grading is unchanged and stale clients keep working.
 - Shown for **every** case, including single-culprit ones (in a single-culprit case the right answer is "No one helped"). Blackwood players get one extra tap.
 - `ConfirmDialog` repeats the full accusation (murderer, helper or "no one", weapon, motive) before "This ends the case."
-- **Role wording (audit T-38 / D3, decided by George, 2026-10-18):** with strict roles a two-culprit player must never lose on a wording guess. The form asks *"Who struck the fatal blow?"* then *"Did anyone help?"*, and the confirm dialog says the roles in words ("Amadeo struck the blow. Horatio helped." style, names from data). Same text in every case, so it tips nothing off.
+- **Role wording (audit T-38 / D3, decided by George, 2026-10-18):** with strict roles a two-culprit player must never lose on a wording guess. The form asks *"Who struck the fatal blow?"* then *"Did anyone help?"*, and the confirm dialog says the roles in words ("<Suspect A> struck the blow. <Suspect B> helped." style, names from data). Same text in every case, so it tips nothing off.
 - On phones the helper picker uses name-only chips (no portraits) to save height; the sticky submit bar is unchanged.
 
-### 3.3 Time-misdirection (a watch and a recording)
+### 3.3 Time-misdirection (staged times)
 
-**What is data-only today.** The staged watch and the recorded cheer are ordinary timeline entries, clues and secrets (`TALLYHO_DESIGN.md` Appendix A). The knowledge firewall already hides who staged what (`hiddenUntil`), and `ai/canon-check.ts` already forces every spoken clock time to come from the speaker's own knowledge.
+**What is data-only today.** The staged clues and events are ordinary timeline entries, clues and secrets (`TALLYHO_DESIGN.md` Appendix A). The knowledge firewall already hides who staged what (`hiddenUntil`), and `ai/canon-check.ts` already forces every spoken clock time to come from the speaker's own knowledge.
 
 **Two related gaps.** (1) `ai/order-check.ts` recognises only Blackwood's five landmarks (F9), so for Tallyho the order-of-events check is inert until `orderLandmarks` is case data (4.4). (2) The existing `checkTimes` is the only guard on clock times.
 
-**What is not covered, and is the real risk (R3).** The canon check verifies *which time* is said, not *how it is framed*. The staged time (the watch's reading) is legitimately in many characters' knowledge, so a model can say "he died at 22:41" as fact and still pass the check, which turns a decoy into false canon. Nothing stops a non-knower asserting the true time either. So `time-misdirection` is a **feature module**:
+**What is not covered, and is the real risk (R3).** The canon check verifies *which time* is said, not *how it is framed*. A staged time is legitimately in many characters' knowledge, so a model can say "he died at <staged time>" as fact and still pass the check, which turns a decoy into false canon. Nothing stops a non-knower asserting the true time either. So `time-misdirection` is a **feature module**:
 
 ```jsonc
 // case.json
@@ -199,14 +199,14 @@ Still phase 5: the picker UI and the role wording, `AccuseVerdict`/`SolutionReve
 "featureConfig": {
   "time-misdirection": {
     "stagedClaims": [
-      { "time": "22:41", "factIds": ["f-..."], "evidenceIds": ["smashed-watch"], "kind": "death" },
-      { "time": "22:38", "factIds": ["ev-..."], "kind": "alive" }
+      { "time": "<HH:MM>", "factIds": ["f-..."], "evidenceIds": ["<evidence-id>"], "kind": "death" },
+      { "time": "<HH:MM>", "factIds": ["ev-..."], "kind": "alive" }
     ],
     "appearanceWords": ["watch", "clock", "read", "says", "said", "stopped", "hands", "programme", "heard", "horn", "bellow"]
   }
 }
 // solution.json (gitignored, server-only; Marvin on #72: no key-evidence id in committed case.json)
-"featureProof": { "time-misdirection": { "provedBy": ["marmalade-run", "cheer-cylinder"] } }
+"featureProof": { "time-misdirection": { "provedBy": ["<key-evidence-id>", "<key-evidence-id>"] } }
 ```
 
 | Hook | What it does |
@@ -218,22 +218,22 @@ Still phase 5: the picker UI and the role wording, `AccuseVerdict`/`SolutionReve
 
 **Why a module and not core.** Plenty of future cases will not stage a time. Core stays small; the module is opt-in and validated.
 
-**LLM-drift tests** (section 8): table-driven canon tests with adversarial questions ("Was he dead at 22:41?", "What time did he die?"), a golden set of accepted and rejected replies, and a live-model soak (8.5) that counts rejection rates.
+**LLM-drift tests** (section 8): table-driven canon tests with adversarial questions ("Was he dead at <staged time>?", "What time did he die?"), a golden set of accepted and rejected replies, and a live-model soak (8.5) that counts rejection rates.
 
 ### 3.4 The list (ship-tilt) proof
 
-The proof is evidence-driven: `marmalade-run` requires `smashed-watch` and `heel-chart` (progression `requires`), and the heel chart shows the flip time. The engine only needs to make the proof **readable and checkable**:
+The proof is evidence-driven: the diagram clue is gated behind other clues (progression `requires`), and one of them shows the flip time. The engine only needs to make the proof **readable and checkable**:
 
 ```jsonc
 "features": ["ship-list"],
 "featureConfig": {
   "ship-list": {
-    "history": [ { "from": "21:40", "list": "starboard", "degrees": 6 }, { "from": "22:14", "list": "port", "degrees": 6 } ],
+    "history": [ { "from": "<HH:MM>", "list": "starboard", "degrees": 6 }, { "from": "<HH:MM>", "list": "port", "degrees": 6 } ],
     "diagrams": [ {
-      "evidenceId": "marmalade-run",
+      "evidenceId": "<evidence-id>",
       "frames": [
-        { "label": "Before the Lurch (21:54, leaning starboard)", "image": "/assets/evidence/<caseId>/<name>_before.webp" },
-        { "label": "After the Lurch (22:14, leaning port)",       "image": "/assets/evidence/<caseId>/<name>_after.webp" } ] } ],
+        { "label": "Before the <event> (<HH:MM>, leaning starboard)", "image": "/assets/evidence/<caseId>/<name>_before.webp" },
+        { "label": "After the <event> (<HH:MM>, leaning port)",       "image": "/assets/evidence/<caseId>/<name>_after.webp" } ] } ],
     "locationTilt": { "<locationId>": { "asFound": "port" } }
   }
 }
@@ -337,14 +337,14 @@ Core guilt (`coreGuilt: true`, `engine/core-guilt.ts`) and the post-generation g
 | DX15 | Order-check time landmarks: generate the spoken word forms from the digit range, so every minute a landmark covers has its words ("five minutes to ten", "twenty-four minutes to eleven", "fifty-two minutes past nine"; audit T-71). | `ai/order-check.ts` (or wherever `orderLandmarks` compile) | S |
 | DX16 | A model-down (fallback) turn does not count toward `minSuspectsQuestioned`, and the #40 parallel-confrontation race is closed, so neither can lower the fastest-path floor or farm the gate during an outage (audit T-62). | `engine/interrogation.ts`, `engine/confrontation.ts` | S to M |
 | DX17 | Per-case `setting.vocabulary.allowed` overrides the engine's hard-coded `MODERN_WORDS` (it lists "okay", which Tallyho un-bans as period-correct), and `vocabulary.banned` accepts multi-word entries ("tape recorder", "smoking gun", "serial killer"; audit T-73). | `ai/canon-check.ts` | S |
-| DX18 | Stress-path overlap (Blackwood #47 class): when one exchange makes both an evidence-matched secret and a stress-threshold secret eligible, the evidence-matched one wins. Tallyho pairs: Percy + `midnight-notes` at stress ≥ 70; Ottilie + `heel-chart` at ≥ 75 (audit T-75). | `engine/secrets.ts` | S |
+| DX18 | Stress-path overlap (Blackwood #47 class): when one exchange makes both an evidence-matched secret and a stress-threshold secret eligible, the evidence-matched one wins. Tallyho pairs: see the private case data (whodunit-cases) (audit T-75). | `engine/secrets.ts` | S |
 | DX19 | `fastestPath` ignores the confrontation caps (its comment says the game-wide cap is "far above any shortest path"). True for Tallyho today, but with 4 per pair a future testimony-triggered key reveal could need more exchanges in one pair than the case allows. Track `perPair` / `total` in the search, or warn when the found path uses more confrontations in a pair than `perPair` (audit T-79). | `engine/progression-validation.ts` | S |
 
 These are additive: Blackwood has no accomplice, so DX1/DX2 change nothing for it; DX3/DX4/DX10 must leave Blackwood at zero warnings (its golden tests pin that).
 
 **Other engine changes now on `main` that Tallyho relies on (folded in by the audit):**
 
-- **E1 validator (7f81e08):** warns when ACCUSE can open while winning is impossible. Tallyho would have tripped it: 11 clues, `minEvidence: 8`, and no gate lead forced `marmalade-run`. Fixed in the design by making `lead-time` a gate lead (`closedLeadIds` now has four; audit T-77). Phase 8: `validate:case tallyho` must show no E1 warning.
+- **E1 validator (7f81e08):** warns when ACCUSE can open while winning is impossible. Tallyho would have tripped it: 11 clues, `minEvidence: 8`, and no gate lead forced one of the key clues. Fixed in the design by making the matching lead a gate lead (`closedLeadIds` now has four; audit T-77). Phase 8: `validate:case tallyho` must show no E1 warning.
 - **Weapon marking:** evidence may carry `"weapon": true`; the accusation's weapon picker lists only marked clues, and the validator errors if `solution.weaponId` is not marked. Tallyho marks two clues: the real weapon and one decoy that fits the same "round and heavy" hint and is ruled out by evidence (design 6.1 and 6.2, audit T-78). Phase 2 data must set both.
 - **Wins-only rating (307d09c):** the rating and `sloppyRemark` appear on wins only, so no loss, including right-culprit-wrong-story and a correct doer with the wrong helper, tells the player whether the doer was right. This is what design 4.6 and audit T-59 need for two culprits; Tallyho writes its `sloppyRemark` for a scraped win only (it may tease a thin citation list, never a role).
 

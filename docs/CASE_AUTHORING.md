@@ -113,11 +113,11 @@ Do these in order. Skipping the design document is the single most expensive mis
 ```jsonc
 // Condition: >= 1 atom; mode "all" (default) or "any"; atoms only ever go false -> true
 { "mode": "any",
-  "interrogated": [{ "characterId": "boris", "minExchanges": 2 }],   // exchanges = interrogationCount, default 1
-  "evidenceIds": ["smashed-watch"],        // discovered
-  "secretIds": ["s-ottilie-bridge-visits"],// revealed anywhere in the case
-  "searchedLocationIds": ["engine-room"],
-  "leadIds": ["lead-tilt"] }               // lead is open OR closed
+  "interrogated": [{ "characterId": "<character-id>", "minExchanges": 2 }],   // exchanges = interrogationCount, default 1
+  "evidenceIds": ["<clue-id>"],             // discovered
+  "secretIds": ["<secret-id>"],            // revealed anywhere in the case
+  "searchedLocationIds": ["<location-id>"],
+  "leadIds": ["<lead-id>"] }               // lead is open OR closed
 ```
 
 - **Gated room:** `locations[].requires` + `lockedLine` (public hint, ≤ 160). A locked room finds nothing and is not marked searched.
@@ -144,7 +144,7 @@ These are enforced partly by the engine (the context builder withholds), partly 
    - `supersededBySecretIds`: the owner's **own** secrets; confessing one retires the lie in the same turn (prompt lists it under DROPPED STORIES). Use it whenever a confession literally contradicts the claim. [CF, SP §11.2]
    - Every lie should have an **evidence path**; testimony is a second route, never the only one. [SP §4.1]
 9. **Secrets**: `severity`, `revealConditions` (`evidenceIds`, `stressThreshold`, `mode`, `afterSecretIds` for order). Stress shortcuts belong only on harmless red-herring secrets. A key-chain secret never reveals on stress alone. [TD §7.0]
-10. **Testimony summaries** (≤ 240 chars, public once revealed): say only what the owner personally saw, heard or did, using clock times from the **owner's own** knowledge. Never name the culprit. **Give no summary to a secret that would name the killer by itself** (for Blackwood, the secrets the engine derives as core guilt from the solution, which is kept out of this repo; Tallyho's two culprit confessions) and never list those in anyone's `breaksOnSecretIds`. [SP §4.1, TD §7.0]
+10. **Testimony summaries** (≤ 240 chars, public once revealed): say only what the owner personally saw, heard or did, using clock times from the **owner's own** knowledge. Never name the culprit. **Give no summary to a secret that would name the killer by itself** (the secrets the engine derives as core guilt from the solution, which is kept out of this repo, and any accomplice's equivalent) and never list those in anyone's `breaksOnSecretIds`. [SP §4.1, TD §7.0]
 11. **Beliefs** (`isAccurate: false` red herrings) must point at a fact the believer can see, or the gate swallows them, and must not contradict anything the believer witnessed. [SP §7.1]
 
 ---
