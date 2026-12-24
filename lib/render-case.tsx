@@ -9,6 +9,8 @@ import { resolveCaseArt } from "./case-art";
 import { spriteViewOptions } from "./case-sprites.server";
 import { caseAudioFiles } from "./case-audio.server";
 import { getManual } from "./how-to-play.server";
+import { manualInSetting } from "./how-to-play";
+import { inSetting } from "@/engine/presentation";
 
 /** "/" for the default case (its canonical home), /case/<id> otherwise. */
 export const caseHref = (id: string) => (id === DEFAULT_CASE_ID ? "/" : `/case/${id}`);
@@ -34,7 +36,7 @@ export async function CaseGame({ caseId }: { caseId: string }) {
       tagline={caseData.tagline}
       {...(view.theme?.titleArt ?? view.backdrops.title ? { backdrop: view.theme?.titleArt ?? view.backdrops.title } : {})}
     >
-      <Game view={view} manual={getManual()} unlock={unlock} />
+      <Game view={view} manual={view.setting ? manualInSetting(getManual(), (line) => inSetting(line, view.setting)) : getManual()} unlock={unlock} />
     </CaseGate>
   );
 }

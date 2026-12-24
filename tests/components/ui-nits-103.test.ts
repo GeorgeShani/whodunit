@@ -40,7 +40,9 @@ describe("#103 UI nits (390px)", () => {
     );
     expect(out).toContain("data-case-not-ready-stamp");
     expect(out).toContain("Case not ready");
-    expect(out).toContain("top-[calc(100%-0.2rem)]");
+    // Fully below the button (the old -0.2rem pulled the rotated stamp 7.7-10.7px over the button's bottom edge).
+    expect(out).toContain("top-[calc(100%+0.75rem)]");
+    expect(out).not.toContain("top-[calc(100%-0.2rem)]");
     expect(out).toContain("-translate-x-1/2");
     expect(out).not.toContain("-bottom-3");
     expect(out).not.toContain("-right-2");

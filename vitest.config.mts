@@ -17,6 +17,7 @@ const MANUAL_SOLUTION_SKIP = new Set([
   "tests/cases/presentation.test.ts",
   "tests/lib/case-unlock.test.ts",
   "tests/engine/case-agnostic.test.ts",
+  "tests/components/low-leftovers.test.ts",
 ]);
 
 function envName(caseId: string): string {
