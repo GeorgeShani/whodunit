@@ -48,6 +48,25 @@ describe("lead toast covers no controls, cards or text at any width", () => {
   });
 });
 
+describe("lead toast placement is stable (measured from the default anchor)", () => {
+  // 375 interrogation: default phone spot 64-94 is over the STRESS meter (76-128); Back / name sit above it.
+  const anchor = { top: 64, bottom: 94, left: 40, right: 335 };
+  const obstacles = [
+    { top: 76, bottom: 128, left: 20, right: 148 },
+    { top: 12, bottom: 60, left: 12, right: 110 },
+  ];
+  const opts = { hudTop: 64, viewportBottom: 663 };
+  it("returns the same spot on every frame while the layout is unchanged", () => {
+    const first = leadToastPlacement(anchor, obstacles, opts);
+    expect(first).toBe(136);
+    for (let frame = 0; frame < 10; frame++) expect(leadToastPlacement(anchor, obstacles, opts)).toBe(first);
+  });
+  it("would undo the move if measured from the moved position (why the anchor is used)", () => {
+    // The moved spot 136-166 is clear, so feeding it back as the toast box says "stay".
+    expect(leadToastPlacement({ ...anchor, top: 136, bottom: 166 }, obstacles, opts)).toBeNull();
+  });
+});
+
 describe("#127 How to Play follows the case setting", () => {
   const manual = getManual();
   it("the source manual keeps the first case's exact wording", () => {

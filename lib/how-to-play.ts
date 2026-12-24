@@ -132,3 +132,22 @@ export function manualText(m: Manual): string {
 export const GRADING_SECTION_ID = "how-accusations-are-graded";
 /** No-JS / new-tab fallback for that link: the standalone page's anchor. */
 export const GRADING_HREF = `/how-to-play#htp-${GRADING_SECTION_ID}`;
+
+/**
+ * The manual with the case setting's wording applied ("the house" -> "the ship"), so the server payload and the
+ * server HTML already use it instead of relying on the client rewrite. Without a setting the manual is returned as is.
+ */
+export function manualInSetting(manual: Manual, rewrite: (line: string) => string): Manual {
+  const inl = (xs: readonly Inline[]): Inline[] => xs.map((x) => ({ ...x, v: rewrite(x.v) }));
+  const block = (b: Block): Block => {
+    if (b.type === "p" || b.type === "h") return { ...b, text: inl(b.text) };
+    if (b.type === "table") return { ...b, head: b.head.map(inl), rows: b.rows.map((r) => r.map(inl)) };
+    return { ...b, items: b.items.map(inl) };
+  };
+  return {
+    ...manual,
+    title: rewrite(manual.title),
+    intro: manual.intro.map(block),
+    sections: manual.sections.map((s) => ({ ...s, title: rewrite(s.title), blocks: s.blocks.map(block) })),
+  };
+}

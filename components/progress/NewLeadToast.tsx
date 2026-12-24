@@ -125,6 +125,33 @@ export function collectToastObstacles(layer: HTMLElement): ToastBox[] {
 }
 
 /**
+ * The layer's box at its default (CSS) spot, without touching the live element.
+ *
+ * The old code cleared the live layer's inline top/bottom and read it back. Under reduced motion the global rule
+ * gives every element a 0.01 ms transition on all properties, and a CSS transition only advances on the next frame:
+ * within one task the cleared layer still reported its moved position, so the toast looked "clear" there and went
+ * back to its default spot over the meters, then moved again, every frame. A detached clone with the inline
+ * placement removed has no transition history, so it always reports the default spot.
+ */
+function defaultLayerBox(layer: HTMLElement): { top: number; bottom: number; left: number; right: number } {
+  const clone = layer.cloneNode(true) as HTMLElement;
+  clone.style.top = "";
+  clone.style.bottom = "";
+  clone.style.transition = "none";
+  clone.style.visibility = "hidden";
+  clone.style.pointerEvents = "none";
+  clone.setAttribute("aria-hidden", "true");
+  clone.removeAttribute("data-new-lead-layer");
+  clone.removeAttribute("data-lead-toast-host");
+  clone.removeAttribute("role");
+  clone.removeAttribute("aria-live");
+  (layer.parentElement ?? document.body).appendChild(clone);
+  const r = clone.getBoundingClientRect();
+  clone.remove();
+  return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+}
+
+/**
  * "NEW LEAD!" sting (driven by progress.newLeadIds, shown by LeadToastHost). Purely
  * informational (#37): it never takes a tap (pointer-events-none on the whole thing, not a
  * button) and sits low, above the safe area and clear of the header (Back, title, stress
@@ -154,13 +181,7 @@ export function NewLeadToast({ lead, onDone, holdMs = NEW_LEAD_TOAST_MS }: { lea
     const measure = () => {
       const layer = layerRef.current;
       if (!layer) return;
-      const prevTop = layer.style.top;
-      const prevBottom = layer.style.bottom;
-      layer.style.top = "";
-      layer.style.bottom = "";
-      const lr = layer.getBoundingClientRect();
-      layer.style.top = prevTop;
-      layer.style.bottom = prevBottom;
+      const lr = defaultLayerBox(layer);
       // Horizontal span: the card's (a y-only transform leaves left/right alone); the layer spans the full width.
       const card = layer.querySelector<HTMLElement>("[data-new-lead]");
       const cr = card ? card.getBoundingClientRect() : lr;
@@ -180,7 +201,7 @@ export function NewLeadToast({ lead, onDone, holdMs = NEW_LEAD_TOAST_MS }: { lea
     <div
       ref={layerRef}
       data-lead-toast-moved={placedTop !== null ? "" : undefined}
-      style={placedTop !== null ? { top: placedTop, bottom: "auto" } : undefined}
+      style={placedTop !== null ? { top: placedTop, bottom: "auto", transition: "none" } : { transition: "none" }}
       data-new-lead-layer
       data-lead-toast-host
       className="pointer-events-none fixed inset-x-0 bottom-[calc(6.75rem+env(safe-area-inset-bottom))] z-30 flex justify-center px-3 short:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] max-sm:bottom-auto max-sm:top-[calc(var(--hud-top)+var(--hud-btn)+0.5rem)]"
