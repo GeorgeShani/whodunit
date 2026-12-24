@@ -430,9 +430,7 @@ Presenting testimony to a character breaks each of their lies whose conditions n
 
 With `breakMode: "any"` one condition is enough; with `"all"` every listed one must hold. Each newly broken lie adds the same stress as a lie-breaking clue (+15, capped at +30 per presentation); testimony that bears on a lie without breaking it yet adds +5; presenting it again adds +2. The model is told the lie is EXPOSED and hears only the public summary, never the other character's private secret text.
 
-```jsonc
-(A worked Blackwood example of a lie and what breaks it lives in the private case data (whodunit-cases).)
-```
+A worked example of a lie and what breaks it lives in the private case data repo (`whodunit-cases`).
 
 ### Knowledge gate
 
@@ -440,9 +438,9 @@ While a secret is locked or a lie unbroken, the character's context withholds th
 
 1. **Explicit** (`hiddenUntil` on a fact): withheld until a listed secret is unlocked for the knower, a listed lie is broken, or listed evidence is found or shown. Nothing else applies to that fact.
 2. **Direct links** (both modes): an unbroken lie's `aboutFactId` and a locked own secret's `relatedFactIds`.
-**Guilt-check name tokens (C3).** The guilt check matches every name in full and, for multi-word names (victim name and aliases, location names, a witness's first name), each word of 4+ letters alone too, except ordinary English words in the generic stoplist (`engine/name-tokens.ts`: "king", "deck", "brine", "marmalade", "room", "captain", ...). The weapon's head noun always counts. `guiltCheck.ignoreNameTokens` drops more words, `keepNameTokens` restores a stoplisted one; `validate:case` errors on a word in both lists and warns about a word that is no word of any multi-word name.
-
 3. **Proximity heuristic** (`"knowledgeGate": "proximity"`, the default): the character's own time-bound facts that fall within a padded window around a protected time are withheld too. `"knowledgeGate": "explicit"` turns this off, so only layers 1 and 2 apply.
+
+**Guilt-check name tokens (C3).** The guilt check matches every name in full and, for multi-word names (victim name and aliases, location names, a witness's first name), each word of 4+ letters alone too, except ordinary English words in the generic stoplist (`engine/name-tokens.ts`: "king", "deck", "brine", "marmalade", "room", "captain", ...). The weapon's head noun always counts. `guiltCheck.ignoreNameTokens` drops more words, `keepNameTokens` restores a stoplisted one; `validate:case` errors on a word in both lists and warns about a word that is no word of any multi-word name.
 
 ## solution.json (server-only)
 
