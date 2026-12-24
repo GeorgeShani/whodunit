@@ -519,19 +519,23 @@ describe.skipIf(SKIP_NO_MIRROR)("Blackwood testimony", () => {
 });
 
 describe.skipIf(SKIP_NO_MIRROR)("Blackwood reveal paths: stress and evidence", () => {
-  const secret = (id: string) => byId("victoria").secrets.find((s) => s.id === id)!;
+  const md = () => byId(c.solution.murdererId);
+  // The murderer's "together" lie is retired by the left-dining secret.
+  const leftDining = () => { const sup = md().intendedLies.find((l) => l.id.endsWith("-together"))!.supersededBySecretIds ?? []; return md().secrets.find((s) => sup.includes(s.id))!; };
+  // The murderer's other non-core secret (the new will).
+  const newWill = () => md().secrets.find((s) => !coreGuiltSecretIds(c).has(s.id) && s.id !== leftDining().id)!;
   const coreSecrets = () => byId(c.solution.murdererId).secrets.filter((s) => coreGuiltSecretIds(c).has(s.id));
   const st = (stress: number, evidenceShownIds: string[] = [], revealedSecretIds: string[] = []) => ({ stress, evidenceShownIds, revealedSecretIds });
 
-  it("enough pressure makes Victoria admit she left the dining room, but nothing more", () => {
-    expect(secret("s-victoria-left-dining").revealConditions?.stressThreshold).toBe(70);
-    expect(shouldRevealSecret(secret("s-victoria-left-dining"), st(69))).toBe(false);
-    expect(shouldRevealSecret(secret("s-victoria-left-dining"), st(70))).toBe(true);
+  it("enough pressure makes the solution's murderer admit she left the dining room, but nothing more", () => {
+    expect(leftDining().revealConditions?.stressThreshold).toBe(70);
+    expect(shouldRevealSecret(leftDining(), st(69))).toBe(false);
+    expect(shouldRevealSecret(leftDining(), st(70))).toBe(true);
     // Stress never unlocks the library visit or the murder on its own.
-    for (const s of coreSecrets()) expect(shouldRevealSecret(s, st(100, [], ["s-victoria-left-dining"])), s.id).toBe(false);
+    for (const s of coreSecrets()) expect(shouldRevealSecret(s, st(100, [], [leftDining().id])), s.id).toBe(false);
     expect(coreSecrets().length).toBeGreaterThan(0);
-    for (const s of coreSecrets()) expect(shouldRevealSecret(s, st(100, [], ["s-victoria-left-dining", "s-victoria-new-will"])), s.id).toBe(false);
-    expect(secret("s-victoria-left-dining").description).not.toMatch(/library|key|candlestick|killed/i);
+    for (const s of coreSecrets()) expect(shouldRevealSecret(s, st(100, [], [leftDining().id, newWill().id])), s.id).toBe(false);
+    expect(leftDining().description).not.toMatch(/library|key|candlestick|killed/i);
   });
 
   it("with the four clues and zero stress every non-confession secret unlocks and every lie breaks", () => {

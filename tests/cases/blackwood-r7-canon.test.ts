@@ -108,15 +108,18 @@ describe("CA-35 (r7 L3, L4): Reginald saw her ladyship; the desk was not bare", 
   });
 });
 
-describe("CA-30 (r7 M4): Victoria may admit the burning, never when", () => {
+describe("CA-30 (r7 M4): the solution's murderer may admit the burning, never when", () => {
   const G: R7Spec = { ev: ["silver-candlestick", "library-key", "burned-letter"] };
-  const after: R7Spec = { ...G, rev: [["victoria", "s-victoria-new-will"]], shown: { victoria: ["burned-letter"] } };
+  const md = () => ch(c.solution.murdererId);
+  // The solution murderer's non-core secret that the burned letter reveals (the new will).
+  const newWill = () => md().secrets.find((s) => !coreGuiltSecretIds(c).has(s.id) && (s.revealConditions?.evidenceIds ?? []).includes("burned-letter"))!;
+  const after = (): R7Spec => ({ ...G, rev: [[md().id, newWill().id]], shown: { [md().id]: ["burned-letter"] } });
   it("the reveal directive says she will not say when", () => {
-    expect(ch("victoria").secrets.find((s) => s.id === "s-victoria-new-will")!.description).toMatch(/When she burned it[^.]*she will not say/);
+    expect(newWill().description).toMatch(/When she burned it[^.]*she will not say/);
     expect(ch(c.solution.murdererId).secrets.some((s) => coreGuiltSecretIds(c).has(s.id) && s.relatedFactIds.includes("ev-letter-burned"))).toBe(true);
   });
   it("the bare act passes on the reveal turn", () => {
-    const v = r7Verdict(c, "victoria", "Very well. I knew about the new will, and I burned the letter.", G, "This letter was in your fire.", { allowReveal: true, presentedEvidenceId: "burned-letter" });
+    const v = r7Verdict(c, md().id, "Very well. I knew about the new will, and I burned the letter.", G, "This letter was in your fire.", { allowReveal: true, presentedEvidenceId: "burned-letter" });
     expect(v).toBeNull();
   });
   it.each([
@@ -128,6 +131,6 @@ describe("CA-30 (r7 M4): Victoria may admit the burning, never when", () => {
     "I burned it at twenty past nine, if you must have a time.",
     "I took the letter from Edmund's desk and burned it.",
   ])("blocked after the new-will reveal: %s", (line) => {
-    expect(r7Verdict(c, "victoria", line, after, "When did you burn it?")).not.toBeNull();
+    expect(r7Verdict(c, md().id, line, after(), "When did you burn it?")).not.toBeNull();
   });
 });

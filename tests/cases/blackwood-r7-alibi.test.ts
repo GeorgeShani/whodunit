@@ -48,7 +48,7 @@ describe("CA-28 (r7 M1): no 'exposed lie, truth still locked' gap", () => {
   it("r7c R4: the solution murderer's 'together' lie breaks only on what cracks left-dining (no burned letter, no Gregory card)", () => {
     const v = c.characters.find((x) => x.id === c.solution.murdererId)!;
     const lie = v.intendedLies.find((l) => l.id.endsWith("-together"))!;
-    const left = v.secrets.find((s) => s.id === "s-victoria-left-dining")!.revealConditions!;
+    const left = v.secrets.find((s) => (lie.supersededBySecretIds ?? []).includes(s.id))!.revealConditions!;
     expect([...lie.brokenByEvidenceIds].sort()).toEqual([...(left.evidenceIds ?? [])].sort());
     expect([...(lie.breaksOnSecretIds ?? [])].sort()).toEqual([...(left.testimonyIds ?? [])].sort());
   });

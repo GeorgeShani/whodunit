@@ -17,7 +17,7 @@ import { goodReply, mockGrok, TEST_ENV } from "../helpers/grok-mock";
 let c: LoadedCase;
 // Scrub (Marvin's Q4): derived from the loaded solution, not named here.
 const coreMurderSecret = () => [...coreGuiltSecretIds(c)].find((id) => c.characters.find((ch) => ch.id === c.solution.murdererId)!.secrets.some((s) => s.id === id))!;
-const victoriaSecretIds = () => c.characters.find((ch) => ch.id === "victoria")!.secrets.map((s) => s.id);
+const murdererSecretIds = () => c.characters.find((ch) => ch.id === c.solution.murdererId)!.secrets.map((s) => s.id);
 beforeAll(async () => {
   c = await loadCase("blackwood");
 });
@@ -38,10 +38,11 @@ const rejects = (spy: { mock: { calls: unknown[][] } }): Reject[] =>
 describe("output contract: admits", () => {
   it("the prompt lists the ids the model may use in admits, and never a locked secret's id", () => {
     const g = createInitialGameState(c);
-    const { system } = prepareTurn({ caseData: c, game: g, characterId: "victoria", question: "Where were you?" });
+    const { system } = prepareTurn({ caseData: c, game: g, characterId: c.solution.murdererId, question: "Where were you?" });
     expect(system).toContain('IDS FOR "admits"');
-    expect(system).toContain("l-victoria-together");
-    for (const id of victoriaSecretIds()) expect(system).not.toContain(id);
+    const togetherLie = c.characters.find((ch) => ch.id === c.solution.murdererId)!.intendedLies.find((l) => l.id.endsWith("-together"))!;
+    expect(system).toContain(togetherLie.id);
+    for (const id of murdererSecretIds()) expect(system).not.toContain(id);
   });
 
   it("conceding a secret the engine has not unlocked is rejected, logged as JSON, retried, then deflected", async () => {

@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadCase } from "@/engine/case-loader";
 import type { LoadedCase } from "@/engine/case-schema";
-import { guiltProfile } from "@/engine/core-guilt";
+import { coreGuiltSecretIds, guiltProfile } from "@/engine/core-guilt";
 import { findRetraction } from "@/ai/retraction-check";
 import { FIXTURES_DIR } from "../helpers/fixture";
 
@@ -12,14 +12,19 @@ beforeAll(async () => {
   c = await loadCase("blackwood");
   hl = await loadCase("harbor-light", FIXTURES_DIR);
 });
-const R = ["s-victoria-new-will", "s-victoria-left-dining"];
+const murderer = () => c.characters.find((x) => x.id === c.solution.murdererId)!;
+// The murderer's secrets that are not core guilt: left-dining (the one with a stress threshold) and new-will (the other).
+const nonCore = () => murderer().secrets.filter((s) => !coreGuiltSecretIds(c).has(s.id));
+const LEFT_DINING = () => nonCore().find((s) => s.revealConditions?.stressThreshold !== undefined)!.id;
+const NEW_WILL = () => nonCore().find((s) => s.revealConditions?.stressThreshold === undefined)!.id;
+const R = () => [NEW_WILL(), LEFT_DINING()];
 // #131: the speaker is read from the loaded solution, not named here.
-const v = (line: string, revealed = R) => findRetraction(line, c, c.solution.murdererId, revealed, guiltProfile(c));
+const v = (line: string, revealed: string[] = R()) => findRetraction(line, c, c.solution.murdererId, revealed, guiltProfile(c));
 
 describe("findRetraction (#48)", () => {
   it("catches the Gremlin breakdown line after new-will was revealed", () => {
-    const r = v("NO! YOU MONSTER—HOW DARE YOU ACCUSE ME LIKE THIS?! I KNOW NOTHING OF ANY WILL OR LIBRARY IN THE DARK! LEAVE ME BE!", ["s-victoria-new-will"]);
-    expect(r).toMatchObject({ secretId: "s-victoria-new-will", kind: "denies_key_claim" });
+    const r = v("NO! YOU MONSTER—HOW DARE YOU ACCUSE ME LIKE THIS?! I KNOW NOTHING OF ANY WILL OR LIBRARY IN THE DARK! LEAVE ME BE!", [NEW_WILL()]);
+    expect(r).toMatchObject({ secretId: NEW_WILL(), kind: "denies_key_claim" });
   });
 
   it.each([
@@ -52,7 +57,7 @@ describe("findRetraction (#48)", () => {
 
   it("a secret not yet revealed can still be denied", () => {
     expect(v("There was no new will, darling.", [])).toBeNull();
-    expect(v("There was no new will, darling.", ["s-victoria-left-dining"])).toBeNull();
+    expect(v("There was no new will, darling.", [LEFT_DINING()])).toBeNull();
   });
 
   it("is case-agnostic (harbor-light fixture: the cook's rum)", () => {
@@ -65,11 +70,11 @@ describe("findRetraction (#48)", () => {
 
 describe("negated true lines are not retractions", () => {
   it("negating the old story confirms the admission", () => {
-    expect(v("It was not the Sunday menu, darling. It was the will.", ["s-victoria-new-will"])).toBeNull();
+    expect(v("It was not the Sunday menu, darling. It was the will.", [NEW_WILL()])).toBeNull();
     expect(findRetraction("I didn't see nothin' of the blow, sir, only her at the door after.", c, "gregory", ["s-gregory-saw-victoria"], guiltProfile(c))).toBeNull();
   });
   it("restating the old story is still caught, and so is denying the secret's own claim", () => {
-    expect(v("Our little chat? The Sunday menu. Nothing more.", ["s-victoria-new-will"])?.kind).toBe("restates_superseded_story");
-    expect(v("I know nothing of any will.", ["s-victoria-new-will"])?.kind).toBe("denies_key_claim");
+    expect(v("Our little chat? The Sunday menu. Nothing more.", [NEW_WILL()])?.kind).toBe("restates_superseded_story");
+    expect(v("I know nothing of any will.", [NEW_WILL()])?.kind).toBe("denies_key_claim");
   });
 });

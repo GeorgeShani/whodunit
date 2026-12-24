@@ -17,6 +17,8 @@ import { encodeStateToken } from "@/engine/state-token";
 import { goodReply, mockGrok, TEST_ENV } from "../helpers/grok-mock";
 
 // r24: the confession lines state the answer, so they live in the private mirror.
+// Every secret of the solution's murderer except the murder itself.
+const revealedBefore = () => c.characters.find((x) => x.id === c.solution.murdererId)!.secrets.map((s) => s.id).filter((id) => id !== coreMurderSecret());
 const CONFESSION_LINES = mirrorJson<{ confession: string; breakdown: string }>("tests/data/blackwood-confession-lines.json", { confession: "", breakdown: "" });
 let c: LoadedCase;
 // Scrub (Marvin's Q4): derived from the loaded solution, not named here.
@@ -233,8 +235,8 @@ describe.skipIf(!CONFESSION_LINES.confession)("#23 superseded by core guilt: the
     const v = g.characters[c.solution.murdererId];
     v.stress = stress;
     v.evidenceShownIds.push("library-key", "burned-letter", "muddy-footprint");
-    v.revealedSecretIds.push("s-victoria-left-dining", "s-victoria-new-will", "s-victoria-locked-door");
-    g.revealedSecretIds.push("s-victoria-left-dining", "s-victoria-new-will", "s-victoria-locked-door");
+    v.revealedSecretIds.push(...revealedBefore());
+    g.revealedSecretIds.push(...revealedBefore());
     return encodeStateToken(g, TEST_ENV);
   };
   const confess = (stress: number, dialogue: string) => {
