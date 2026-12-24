@@ -87,9 +87,11 @@ describe("phase 5: the helper picker", () => {
     expect(submit().disabled).toBe(true);
     expect(submit().getAttribute("aria-describedby")).toBe("accuse-helper-needed");
     expect(q("[data-accuse-helper-needed]")!.textContent).toBe("Say whether anyone helped");
-    click('[data-accuse-suspect="victoria"]');
-    expect(q<HTMLButtonElement>('[data-accuse-helper="victoria"]')!.disabled).toBe(true);
-    expect(q('[data-accuse-helper="victoria"]')!.textContent).toContain("struck the blow");
+    // #131: the accused is picked by position from the public suspect list, so the test names no suspect.
+    const picked = view.suspects[0].id;
+    click('[data-accuse-suspect="' + picked + '"]');
+    expect(q<HTMLButtonElement>('[data-accuse-helper="' + picked + '"]')!.disabled).toBe(true);
+    expect(q('[data-accuse-helper="' + picked + '"]')!.textContent).toContain("struck the blow");
     click('[data-accuse-helper="none"]');
     expect(submit().disabled).toBe(false);
     expect(q("[data-accuse-helper-needed]")).toBeNull();
@@ -105,7 +107,10 @@ describe("phase 5: the helper picker", () => {
     expect(q("[data-accuse-helper-needed]")).not.toBeNull();
   });
 
-  it("the confirm dialog says the roles in words, and the submitted accusation carries the answer", () => {
+  it("the confirm dialog says the roles in words, and the submitted accusation carries the chosen suspect and helper", () => {
+    // #131: the picks are taken by position from the public suspect list, so the test names no suspect.
+    const [accused, helper] = [view.suspects[0].id, view.suspects[1].id];
+    const clue = "silver-candlestick";
     let sent: Accusation | null = null;
     act(() =>
       root.render(
@@ -115,16 +120,16 @@ describe("phase 5: the helper picker", () => {
         ),
       ),
     );
-    click('[data-accuse-suspect="victoria"]');
-    click('[data-accuse-helper="reginald"]');
-    click('[data-accuse-weapon="silver-candlestick"]');
-    click(`[data-accuse-motive="${view.motives[0].id}"]`);
-    click('[data-accuse-proof="silver-candlestick"]');
+    click('[data-accuse-suspect="' + accused + '"]');
+    click('[data-accuse-helper="' + helper + '"]');
+    click('[data-accuse-weapon="' + clue + '"]');
+    click('[data-accuse-motive="' + view.motives[0].id + '"]');
+    click('[data-accuse-proof="' + clue + '"]');
     act(() => [...host.querySelectorAll("button")].find((b) => b.textContent === "SUBMIT ACCUSATION")!.click());
     const names = (id: string) => view.suspects.find((s) => s.id === id)!.name;
-    expect(q("[data-confirm-roles]")!.textContent).toBe(`${names("victoria")} struck the blow. ${names("reginald")} helped.`);
+    expect(q("[data-confirm-roles]")!.textContent).toBe(names(accused) + " struck the blow. " + names(helper) + " helped.");
     act(() => [...host.querySelectorAll("button")].find((b) => b.textContent === "Yes, accuse!")!.click());
-    expect(sent).toMatchObject({ murdererId: "victoria", accompliceId: "reginald" });
+    expect(sent).toMatchObject({ murdererId: accused, accompliceId: helper });
   });
 
   it("Blackwood's confirm dialog is unchanged (no roles line) and its accusation has no helper field", () => {

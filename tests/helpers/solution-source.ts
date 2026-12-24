@@ -22,7 +22,7 @@ export function solutionSourceBytes(caseId: string): Buffer | undefined {
 }
 
 /**
- * cases/blackwood/evals/leak-scenarios.json (moves to the private mirror in a later step): the mirror's copy when the
+ * cases/blackwood/evals/leak-scenarios.json (private mirror since the Blackwood split): the mirror's copy when the
  * mirror has one, else the public repo's copy.
  */
 export function leakScenariosPath(): string {

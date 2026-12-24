@@ -82,7 +82,7 @@ describe("breakdowns (MASTER_PLAN §19)", () => {
     g.characters.victoria.revealedSecretIds.push(LEFT);
     const plan = planTurn(c, g, "victoria");
     expect(plan.breakdown).toBe(true);
-    // Locked door needs library-key AND muddy-footprint; the murder needs three clues. Stress alone opens neither.
+    // Evidence-gated secrets stay locked under stress alone; only presenting their required evidence opens them.
     expect(plan.revealSecretId).toBeNull();
   });
 

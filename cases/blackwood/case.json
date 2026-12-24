@@ -90,180 +90,6 @@
       }
     }
   ],
-  "facts": [
-    {
-      "id": "f-library-single-key",
-      "statement": "The library door has a single key and there is no spare.",
-      "category": "object",
-      "locationId": "library",
-      "involvesCharacterIds": [
-        "lord-blackwood"
-      ]
-    },
-    {
-      "id": "f-lord-key-habit",
-      "statement": "Lord Blackwood always locked himself in the library when he worked, leaving the key in the lock on the inside, and unlocked it only to admit someone.",
-      "category": "background",
-      "locationId": "library",
-      "involvesCharacterIds": [
-        "lord-blackwood"
-      ]
-    },
-    {
-      "id": "f-library-windows-bolted",
-      "statement": "Throughout the storm the library windows were shuttered and bolted from inside, so the hall door was the only way in or out.",
-      "category": "location",
-      "locationId": "library",
-      "involvesCharacterIds": []
-    },
-    {
-      "id": "f-weapon-origin",
-      "statement": "The silver candlestick found in the library is one of a matching pair that belongs on the dining table.",
-      "category": "object",
-      "locationId": "dining-room",
-      "involvesCharacterIds": []
-    },
-    {
-      "id": "f-candle-burn",
-      "statement": "The fresh candle Reginald fitted into the silver candlestick at 21:12 burned for only about five minutes before it fell over and went out.",
-      "category": "object",
-      "locationId": "library",
-      "involvesCharacterIds": []
-    },
-    {
-      "id": "f-new-will",
-      "statement": "Lord Blackwood had his solicitor draw up a new will that cut Victoria down to two hundred pounds a year. He was to sign it at ten o'clock the next morning.",
-      "category": "motive",
-      "involvesCharacterIds": [
-        "lord-blackwood",
-        "victoria"
-      ]
-    },
-    {
-      "id": "f-inheritance-motive",
-      "statement": "Under the existing will Victoria inherits nearly everything, so Lord Blackwood's death before the new will was signed would leave her the fortune.",
-      "category": "motive",
-      "involvesCharacterIds": [
-        "victoria"
-      ]
-    },
-    {
-      "id": "f-letter-accuses-butler",
-      "statement": "The solicitor's letter also says the household accounts point to the butler and advises an audit.",
-      "category": "object",
-      "involvesCharacterIds": [
-        "reginald",
-        "lord-blackwood"
-      ]
-    },
-    {
-      "id": "f-archibald-embezzlement",
-      "statement": "Archibald Crane had been embezzling money from his and Lord Blackwood's company, and Lord Blackwood had found out.",
-      "category": "motive",
-      "involvesCharacterIds": [
-        "archibald",
-        "lord-blackwood"
-      ]
-    },
-    {
-      "id": "f-reginald-theft",
-      "statement": "Reginald has been skimming money from the household accounts for years and keeps the cash hidden in his pantry.",
-      "category": "background",
-      "involvesCharacterIds": [
-        "reginald"
-      ]
-    },
-    {
-      "id": "f-gregory-dismissed",
-      "statement": "Lord Blackwood dismissed Gregory that morning for drinking on duty and told him to be gone by morning.",
-      "category": "background",
-      "involvesCharacterIds": [
-        "gregory",
-        "lord-blackwood"
-      ]
-    },
-    {
-      "id": "f-footprint-gregory",
-      "statement": "The muddy hobnail boot print in the hall alcove by the garden door was made by Gregory's boots.",
-      "category": "object",
-      "locationId": "hall",
-      "involvesCharacterIds": [
-        "gregory"
-      ]
-    },
-    {
-      "id": "f-no-mud-beyond-alcove",
-      "statement": "No mud was tracked beyond the garden-door alcove; the rest of the hall and the library carpet are free of mud.",
-      "category": "object",
-      "locationId": "hall",
-      "involvesCharacterIds": []
-    },
-    {
-      "id": "f-reginald-saw-no-one",
-      "statement": "After hearing the library lock turn at 21:13, Reginald went below stairs and stayed there until he carried the coal up at 21:30. In all that time he saw no one in the hall or at the library door, and he did not see Victoria at all in that time.",
-      "category": "alibi",
-      "locationId": "kitchen",
-      "involvesCharacterIds": [
-        "reginald"
-      ],
-      "source": "witnessed",
-      "confidence": 1
-    },
-    {
-      "id": "f-letter-gone",
-      "statement": "At 21:32, when the library door gave way, Reginald saw that the solicitor's letter, which had lain open on the desk at 21:12, was no longer there.",
-      "category": "object",
-      "locationId": "library",
-      "time": "21:32",
-      "involvesCharacterIds": [
-        "reginald"
-      ],
-      "source": "witnessed",
-      "confidence": 0.8
-    },
-    {
-      "id": "f-household-tonight",
-      "statement": "Until the detective arrived at 21:44, the only people at Blackwood Manor tonight were Lord Blackwood, Lady Victoria, Mr Crane, Reginald the butler and Gregory the gardener. There are no other servants in the house.",
-      "category": "background",
-      "involvesCharacterIds": [
-        "lord-blackwood",
-        "victoria",
-        "archibald",
-        "reginald",
-        "gregory"
-      ]
-    },
-    {
-      "id": "f-gregory-nip",
-      "statement": "After supper Gregory had a nip or two of gin in the potting shed. He was a little merry but steady on his feet: hazy on the clock, clear on what he saw.",
-      "category": "background",
-      "involvesCharacterIds": [
-        "gregory"
-      ]
-    },
-    {
-      "id": "f-reginald-banked-fire",
-      "statement": "Before dinner, Reginald banked the library fire and set the poker in its stand. He did not take the poker out again.",
-      "category": "object",
-      "locationId": "library",
-      "involvesCharacterIds": [
-        "reginald"
-      ],
-      "source": "witnessed",
-      "confidence": 1
-    },
-    {
-      "id": "f-archibald-letter-opener",
-      "statement": "Before dinner, Archibald used his brass letter opener on Lord Blackwood's ledgers and letters at the hall table on his side of the hall. He is nervous the opener will be taken as proof he had been through those papers.",
-      "category": "object",
-      "locationId": "hall",
-      "involvesCharacterIds": [
-        "archibald"
-      ],
-      "source": "witnessed",
-      "confidence": 1
-    }
-  ],
   "motives": [
     {
       "id": "business-ruin",
@@ -296,169 +122,54 @@
       "id": "lead-weapon",
       "title": "What struck his lordship down?",
       "hint": "Somebody used something heavy. The library is where it happened, so that is where a tidy detective starts.",
-      "closesWhen": {
-        "mode": "any",
-        "evidenceIds": [
-          "silver-candlestick",
-          "fireplace-poker",
-          "letter-opener"
-        ]
-      },
       "closedLine": "Plenty of likely weapons in this house. Which one did the deed?"
     },
     {
       "id": "lead-motive",
       "title": "Who gains from his death?",
       "hint": "A quarrel over money leaves a paper trail. Ask what they were arguing about, then see whether any of those papers are still in the house.",
-      "closesWhen": {
-        "evidenceIds": [
-          "burned-letter"
-        ]
-      },
       "closedLine": "Paper never lies, though it does burn."
     },
     {
       "id": "lead-keyhole",
       "title": "Where does a key go when it leaves a locked room?",
       "hint": "The library door was locked and the key was gone. Keys do not walk. Somebody carried it out, so where would they put it?",
-      "opensWhen": {
-        "mode": "any",
-        "interrogated": [
-          {
-            "characterId": "reginald",
-            "minExchanges": 2
-          },
-          {
-            "characterId": "archibald",
-            "minExchanges": 2
-          }
-        ]
-      },
-      "closesWhen": {
-        "evidenceIds": [
-          "library-key"
-        ]
-      },
       "closedLine": "The key, found. It had been sulking in the coal."
     },
     {
       "id": "lead-fireplace",
       "title": "Where does the candlestick live?",
       "hint": "The candlestick is one of a pair from the dining table, and its twin is still there. Somebody carried one away tonight. Perhaps the dining room is keeping something else tonight, and fires keep their own counsel, but not for ever.",
-      "opensWhen": {
-        "mode": "all",
-        "evidenceIds": [
-          "silver-candlestick"
-        ],
-        "searchedLocationIds": [
-          "dining-room"
-        ]
-      },
-      "closesWhen": {
-        "evidenceIds": [
-          "library-key"
-        ]
-      },
       "closedLine": "The dining-room hearth gave up its first secret."
     },
     {
       "id": "lead-letter",
       "title": "A letter on the desk at 21:12, gone by 21:32",
       "hint": "Reginald saw a letter lying open on his lordship's desk at 21:12. By 21:32 the letter was gone. Papers do not walk off either.",
-      "opensWhen": {
-        "interrogated": [
-          {
-            "characterId": "reginald",
-            "minExchanges": 2
-          }
-        ]
-      },
-      "closesWhen": {
-        "evidenceIds": [
-          "burned-letter"
-        ]
-      },
       "closedLine": "The letter, rescued from the flames and only slightly toasted."
     },
     {
       "id": "lead-lantern",
       "title": "A snuffed lantern by the garden door",
       "hint": "A storm lantern lies snuffed out beside the garden door. Who came in out of the dark? The hall by that door may remember.",
-      "opensWhen": {
-        "searchedLocationIds": [
-          "garden"
-        ]
-      },
-      "closesWhen": {
-        "evidenceIds": [
-          "muddy-footprint"
-        ]
-      },
       "closedLine": "The lantern's owner left a footprint behind. People never think of the floor."
     },
     {
       "id": "lead-boots",
       "title": "The gardener never looks up from his boots",
       "hint": "Gregory will not lift his eyes from his boots. Boots go places, and floors remember them. The hall is where boots get noticed.",
-      "opensWhen": {
-        "interrogated": [
-          {
-            "characterId": "gregory",
-            "minExchanges": 2
-          }
-        ]
-      },
-      "closesWhen": {
-        "evidenceIds": [
-          "muddy-footprint"
-        ]
-      },
       "closedLine": "The boots had been in the hall after all."
     },
     {
       "id": "lead-alibi",
       "title": "Who was really with whom during the blackout?",
       "hint": "Two people swear they never left each other's side. Ask whether anyone in the nearby rooms heard otherwise.",
-      "opensWhen": {
-        "mode": "any",
-        "searchedLocationIds": [
-          "kitchen"
-        ],
-        "interrogated": [
-          {
-            "characterId": "victoria",
-            "minExchanges": 2
-          },
-          {
-            "characterId": "archibald",
-            "minExchanges": 2
-          }
-        ]
-      },
-      "closesWhen": {
-        "mode": "any",
-        "secretIds": [
-          "s-reginald-theft",
-          "s-archibald-false-alibi",
-          "s-gregory-saw-victoria"
-        ]
-      },
       "closedLine": "One story has a hole in it, and now everybody can see through."
     },
     {
       "id": "lead-eyewitness",
       "title": "Did anyone see who stood at the library door?",
       "hint": "The hall has a clear view of the library door. If somebody was lurking about in the dark, they may have seen more than they let on.",
-      "opensWhen": {
-        "searchedLocationIds": [
-          "hall"
-        ]
-      },
-      "closesWhen": {
-        "secretIds": [
-          "s-gregory-saw-victoria"
-        ]
-      },
       "closedLine": "A witness, at last, and a lightning flash and its flickers to thank for it."
     }
   ],

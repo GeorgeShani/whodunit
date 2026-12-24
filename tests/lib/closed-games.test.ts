@@ -107,12 +107,12 @@ describe("migration SQL", SLOW, () => {
     const pg = new PGlite();
     await pg.exec(migrationSql);
     // A row the pre-G1 code wrote (it names its columns, so it never sees the new one).
-    await pg.exec(`insert into closed_games (game_id, case_id, outcome, accused_id) values ('old', 'blackwood', 'won', 'victoria')`);
+    await pg.exec(`insert into closed_games (game_id, case_id, outcome, accused_id) values ('old', 'blackwood', 'won', 'suspect-a')`);
     await pg.exec(accompliceSql);
     await pg.exec(accompliceSql); // a manual apply, then db:migrate: harmless
     await pg.exec(`insert into closed_games (game_id, case_id, outcome, accused_id) values ('old2', 'blackwood', 'lost', 'gregory')`);
     const repo = postgresClosedGames(drizzlePglite(pg) as never);
-    expect(await repo.getClosed("old")).toMatchObject({ outcome: "won", accusedId: "victoria", accompliceId: null });
+    expect(await repo.getClosed("old")).toMatchObject({ outcome: "won", accusedId: "suspect-a", accompliceId: null });
     const fresh = await repo.closeGame({ gameId: "new", caseId: "tallyho", outcome: "won", accusedId: "a", accompliceId: "b" });
     expect(fresh.record).toMatchObject({ accusedId: "a", accompliceId: "b" });
     expect((await repo.closeGame({ gameId: "nohelp", caseId: "c", outcome: "lost", accusedId: "a" })).record.accompliceId).toBeNull();

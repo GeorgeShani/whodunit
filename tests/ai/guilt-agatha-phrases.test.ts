@@ -1,6 +1,6 @@
 /** #45 follow-up: Agatha's culprit phrases folded into the guilt check (data-derived witnesses and motive act). */
 import { beforeAll, describe, expect, it } from "vitest";
-import { findGuiltLeak } from "@/ai/guilt-check";
+import { findGuiltLeak, speakerNamesOf } from "@/ai/guilt-check";
 import { loadCase } from "@/engine/case-loader";
 import type { LoadedCase } from "@/engine/case-schema";
 import { guiltProfile, type GuiltProfile } from "@/engine/core-guilt";
@@ -11,7 +11,9 @@ beforeAll(async () => {
   c = await loadCase("blackwood");
   p = guiltProfile(c);
 });
-const v = (line: string) => findGuiltLeak(line, p, "victoria", { speakerNames: ["Victoria Blackwood", "her ladyship", "Lady Blackwood", "Lady Victoria"] });
+// #131: the speaker and its names come from the loaded solution and case data, not named here.
+const culprit = () => c.characters.find((ch) => ch.id === c.solution.murdererId)!;
+const v = (line: string) => findGuiltLeak(line, p, culprit().id, { speakerNames: speakerNamesOf(c, culprit().id) });
 const other = (who: string, line: string) => findGuiltLeak(line, p, who);
 
 describe("data derivation", () => {

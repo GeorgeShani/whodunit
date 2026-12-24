@@ -64,7 +64,7 @@ describe("G1 schema", () => {
     ghost.solution.accompliceId = "nobody";
     expect(checkCaseReferences(ghost).map((i) => i.path)).toContain("accompliceId");
     const self = structuredClone(two);
-    self.solution.accompliceId = "victoria";
+    self.solution.accompliceId = one.solution.murdererId;
     expect(checkCaseReferences(self).find((i) => i.path === "accompliceId")?.message).toMatch(/can't also be the murderer/);
   });
 });
@@ -82,7 +82,7 @@ describe("G1 strict grading (gradeAccusation)", () => {
     expect(won(two, { accompliceId: null })).toBe(false);
     expect(won(two, {})).toBe(false);
     expect(won(two, { accompliceId: "gregory" })).toBe(false);
-    expect(won(two, { murdererId: "reginald", accompliceId: "victoria" })).toBe(false);
+    expect(won(two, { murdererId: "reginald", accompliceId: WIN.murdererId })).toBe(false);
     expect(gradeAccusation(two.solution, { ...WIN, accompliceId: null }).accompliceCorrect).toBe(false);
     // Every other single-field mutation of the winning accusation still loses with the helper right.
     expect(won(two, { accompliceId: "reginald", weaponId: "burned-letter" })).toBe(false);
@@ -95,7 +95,7 @@ describe("G1 accuse route", () => {
     const t = token(two);
     const ghost = await accuse(two, { ...WIN, accompliceId: "nobody" }, { stateToken: t });
     expect(ghost).toMatchObject({ status: 400, body: { error: "unknown_suspect" } });
-    const self = await accuse(two, { ...WIN, accompliceId: "victoria" }, { stateToken: t });
+    const self = await accuse(two, { ...WIN, accompliceId: WIN.murdererId }, { stateToken: t });
     expect(self).toMatchObject({ status: 400, body: { error: "accomplice_is_murderer", line: ACCUSE_LINES.accompliceIsMurderer } });
     expect(gameOf(two, self.body.stateToken).outcome).toBe("pending");
     expect((await accuse(two, { ...WIN, accompliceId: "reginald" }, { stateToken: t })).body.outcome).toBe("won");
@@ -132,8 +132,8 @@ describe("G1 accuse route", () => {
     const t2 = token(two);
     await accuse(two, { ...WIN, accompliceId: null }, { closed: repo, stateToken: t2 });
     expect([...repo.rows.values()].map((r) => [r.outcome, r.accusedId, r.accompliceId])).toEqual([
-      ["won", "victoria", "reginald"],
-      ["lost", "victoria", null],
+      ["won", WIN.murdererId, "reginald"],
+      ["lost", WIN.murdererId, null],
     ]);
   });
 

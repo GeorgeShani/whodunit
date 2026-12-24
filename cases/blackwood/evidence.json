@@ -8,19 +8,6 @@
     "weapon": true,
     "icon": "🕯️",
     "locationId": "library",
-    "relatedFactIds": [
-      "f-weapon-origin",
-      "f-candle-burn",
-      "ev-candlesticks-lit",
-      "ev-candlestick-delivered",
-      "ev-murder",
-      "ev-victoria-takes-letter"
-    ],
-    "relatedCharacters": [
-      "victoria",
-      "reginald",
-      "lord-blackwood"
-    ],
     "initiallyAvailable": false
   },
   {
@@ -31,16 +18,6 @@
     "kind": "observation",
     "icon": "👣",
     "locationId": "hall",
-    "relatedFactIds": [
-      "f-footprint-gregory",
-      "f-no-mud-beyond-alcove",
-      "ev-gregory-enters-hall",
-      "ev-gregory-hears-thud",
-      "ev-gregory-sees-victoria"
-    ],
-    "relatedCharacters": [
-      "gregory"
-    ],
     "initiallyAvailable": false,
     "requires": {
       "mode": "any",
@@ -54,25 +31,9 @@
   {
     "id": "burned-letter",
     "name": "Burned Letter",
-    "description": "A charred letter on a solicitor's notepaper, found in the ashes of the dining-room fireplace. Legible fragments: '...the new will, drawn as you instructed, leaves Lady Victoria two hundred pounds a year and nothing further...'; '...I shall call at ten tomorrow for your signature...'; '...as to the household accounts, the discrepancies do point to your butler, and I advise an audit...'",
-    "discoveryLine": "Rescued from the flames, only slightly toasted! Somebody wanted these words gone. Somebody failed.",
     "kind": "document",
     "icon": "✉️",
     "locationId": "dining-room",
-    "relatedFactIds": [
-      "f-new-will",
-      "f-inheritance-motive",
-      "f-letter-accuses-butler",
-      "ev-victoria-argument",
-      "ev-reginald-overhears",
-      "ev-candlestick-delivered",
-      "ev-letter-burned"
-    ],
-    "relatedCharacters": [
-      "victoria",
-      "reginald",
-      "lord-blackwood"
-    ],
     "initiallyAvailable": false,
     "requires": {
       "mode": "all",
@@ -88,28 +49,9 @@
   {
     "id": "library-key",
     "name": "The Missing Library Key",
-    "description": "The only key to the library. When the door was forced it was not in the lock, not on his lordship and nowhere in the library. It turns up, sooty, at the bottom of the coal scuttle beside the dining-room hearth.",
-    "discoveryLine": "A key at the bottom of the coal scuttle! Keys don't usually climb in there by themselves.",
     "kind": "physical",
     "icon": "🗝️",
     "locationId": "dining-room",
-    "relatedFactIds": [
-      "f-library-single-key",
-      "f-lord-key-habit",
-      "f-library-windows-bolted",
-      "ev-lord-relocks",
-      "ev-victoria-admitted",
-      "ev-victoria-locks-door",
-      "ev-key-hidden",
-      "ev-reginald-scream",
-      "ev-body-discovered"
-    ],
-    "relatedCharacters": [
-      "victoria",
-      "archibald",
-      "gregory",
-      "lord-blackwood"
-    ],
     "initiallyAvailable": false,
     "requires": {
       "mode": "any",
@@ -123,35 +65,19 @@
   {
     "id": "fireplace-poker",
     "name": "Fireplace Poker",
-    "description": "A heavy iron poker in the stand by the library's coal fire. Around its foot, an unmoved stripe in the soot on the hearthstone. The fire was banked before dinner and fed without lifting the poker: it has sat in its stand since then.",
-    "discoveryLine": "A hefty poker, but the soot around its foot has not been disturbed since it was set in the stand. This one stayed home.",
     "kind": "physical",
     "weapon": true,
     "icon": "🔥",
     "locationId": "library",
-    "relatedFactIds": [
-      "f-reginald-banked-fire"
-    ],
-    "relatedCharacters": [
-      "reginald"
-    ],
     "initiallyAvailable": false
   },
   {
     "id": "letter-opener",
     "name": "Brass Letter Opener",
-    "description": "Archibald's brass letter opener, left on the hall table on his side of the hall, among his gloves and unopened post. The blade has been wiped; a dark smear on the blotter looks nasty until you sniff it: ink, not blood. It is far too light and thin to have made the wound.",
-    "discoveryLine": "A brass letter opener, wiped clean, and a smear that turns out to be ink. Far too light for a blow like that.",
     "kind": "physical",
     "weapon": true,
     "icon": "🗡️",
     "locationId": "hall",
-    "relatedFactIds": [
-      "f-archibald-letter-opener"
-    ],
-    "relatedCharacters": [
-      "archibald"
-    ],
     "initiallyAvailable": false
   }
 ]

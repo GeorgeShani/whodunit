@@ -25,9 +25,11 @@ import {
   type PrefetchItem,
   type PrefetchKind,
 } from "@/lib/case-prefetch";
+import { splitCaseWithoutMirror } from "../helpers/has-solution";
 
 function authoredCaseIds(dir = DEFAULT_CASES_DIR): string[] {
   return readdirSync(dir, { withFileTypes: true })
+    .filter((d) => !(dir === DEFAULT_CASES_DIR && splitCaseWithoutMirror(d.name)))
     .filter((d) => d.isDirectory() && d.name !== "_placeholder" && existsSync(path.join(dir, d.name, "case.json")))
     .map((d) => d.name)
     .sort();

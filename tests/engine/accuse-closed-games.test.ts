@@ -54,7 +54,7 @@ describe("#39 accuse with the closed-games record (Postgres contract, in-memory)
     const r = await accuse(WIN, t0, repo, cacheStore());
     expect(r.status).toBe(200);
     expect(r.body.outcome).toBe("won");
-    expect([...repo.rows.values()]).toEqual([expect.objectContaining({ gameId: gameOf(t0).gameId, caseId: "blackwood", outcome: "won", accusedId: "victoria" })]);
+    expect([...repo.rows.values()]).toEqual([expect.objectContaining({ gameId: gameOf(t0).gameId, caseId: "blackwood", outcome: "won", accusedId: WIN.murdererId })]);
   });
 
   it("lost, then the old pre-accusation token with the TRUE answer (cache missed): the stored loss, nothing revealed", async () => {

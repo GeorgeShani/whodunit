@@ -30,7 +30,7 @@ const beat = (speaker: string, text: string, extra: Partial<EndingBeat> = {}): E
 const lines = (s: SeqState) => (s.phase === "lines" ? s.index : s.phase);
 
 describe("ending sequencer", () => {
-  const beats = [beat("victoria", "a", { emotion: "smug" }), beat("archibald", "b", { emotion: "flustered" }), beat("victoria", "c", { emotion: "angry", evidenceIds: ["burned-letter"] }), beat("narrator", "d")];
+  const beats = [beat("speaker-a", "a", { emotion: "smug" }), beat("speaker-b", "b", { emotion: "flustered" }), beat("speaker-a", "c", { emotion: "angry", evidenceIds: ["burned-letter"] }), beat("narrator", "d")];
 
   it("goes verdict → each line in order → done, and stays done", () => {
     let s = seqStart();
@@ -60,26 +60,26 @@ describe("ending sequencer", () => {
   });
 
   it("casts the speaker in their line's emotion, splitting the screen with the previous speaker", () => {
-    const opts = { accusedId: "victoria", won: true };
-    expect(castAt(beats, seqStart(), opts)).toEqual({ actors: [{ id: "victoria", emotion: "shocked", speaking: false }], narrator: false });
-    expect(castAt(beats, { phase: "lines", index: 0 }, opts).actors).toEqual([{ id: "victoria", emotion: "smug", speaking: true }]);
-    // Archibald interjects: split-screen, Victoria (first to appear) on the left, he speaks, flustered.
+    const opts = { accusedId: "speaker-a", won: true };
+    expect(castAt(beats, seqStart(), opts)).toEqual({ actors: [{ id: "speaker-a", emotion: "shocked", speaking: false }], narrator: false });
+    expect(castAt(beats, { phase: "lines", index: 0 }, opts).actors).toEqual([{ id: "speaker-a", emotion: "smug", speaking: true }]);
+    // The second speaker interjects: split-screen, the first speaker on the left, the second speaks, flustered.
     expect(castAt(beats, { phase: "lines", index: 1 }, opts).actors).toEqual([
-      { id: "victoria", emotion: "smug", speaking: false },
-      { id: "archibald", emotion: "flustered", speaking: true },
+      { id: "speaker-a", emotion: "smug", speaking: false },
+      { id: "speaker-b", emotion: "flustered", speaking: true },
     ]);
-    expect(castAt(beats, { phase: "lines", index: 2 }, opts).actors[0]).toEqual({ id: "victoria", emotion: "angry", speaking: true });
+    expect(castAt(beats, { phase: "lines", index: 2 }, opts).actors[0]).toEqual({ id: "speaker-a", emotion: "angry", speaking: true });
     // Narrator: caption over the stage as it stood, nobody talking.
     const n = castAt(beats, { phase: "lines", index: 3 }, opts);
     expect(n.narrator).toBe(true);
     expect(n.actors.every((a) => !a.speaking)).toBe(true);
   });
 
-  it("wrong ending: the accused is smug at the verdict; the escaped line shows the real murderer slinking off", () => {
-    const wrong = [beat("gregory", "Me?", { section: "wrong", emotion: "shocked" }), beat("narrator", "THE MURDERER ESCAPED!", { section: "escaped" })];
-    expect(castAt(wrong, seqStart(), { accusedId: "gregory", won: false }).actors[0]).toMatchObject({ id: "gregory", emotion: "smug" });
-    const esc = castAt(wrong, { phase: "lines", index: 1 }, { accusedId: "gregory", won: false, escapedId: "victoria" });
-    expect(esc).toEqual({ actors: [{ id: "victoria", emotion: "smug", speaking: false }], narrator: true });
+  it("wrong ending: the accused is smug at the verdict; the escaped line shows the solution's murderer slinking off", () => {
+    const wrong = [beat("speaker-c", "Me?", { section: "wrong", emotion: "shocked" }), beat("narrator", "THE MURDERER ESCAPED!", { section: "escaped" })];
+    expect(castAt(wrong, seqStart(), { accusedId: "speaker-c", won: false }).actors[0]).toMatchObject({ id: "speaker-c", emotion: "smug" });
+    const esc = castAt(wrong, { phase: "lines", index: 1 }, { accusedId: "speaker-c", won: false, escapedId: "speaker-a" });
+    expect(esc).toEqual({ actors: [{ id: "speaker-a", emotion: "smug", speaking: false }], narrator: true });
     expect(lineSfx(wrong[1])).toBe("footsteps_sneak");
   });
 

@@ -8,6 +8,7 @@ import { bustFrame, contactShadowPct } from "@/components/stage/layout";
 import { caseAnchors, caseCharacterSprites, caseSpriteFiles, spriteViewOptions } from "@/lib/case-sprites.server";
 import { getPublicCaseView } from "@/engine/public-view";
 import { getPublicCase } from "@/engine/case-registry";
+import { splitCaseWithoutMirror } from "../helpers/has-solution";
 
 const reg = ANCHORS.sprites.reginald!;
 const shifted: PoseAnchors = { neutral: { ...reg.neutral!, headCenter: [300, 200] } };
@@ -56,7 +57,7 @@ describe("per-case anchors precedence", () => {
 });
 
 describe("real assets", () => {
-  it("Blackwood: sprites resolve as before and the public view gains no fields", async () => {
+  it.skipIf(splitCaseWithoutMirror("blackwood"))("Blackwood: sprites resolve as before and the public view gains no fields", async () => {
     const c = await getPublicCase("blackwood");
     const opts = spriteViewOptions(c);
     expect(opts.portraitSprites).toEqual({});
