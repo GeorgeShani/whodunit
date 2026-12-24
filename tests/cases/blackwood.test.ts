@@ -228,7 +228,7 @@ describe.skipIf(SKIP_NO_MIRROR)("Blackwood characters: relationships, beliefs an
       .relationships.filter((r) => r.targetCharacterId !== c.victim.id)
       .sort((a, b) => b.suspicion - a.suspicion)[0].targetCharacterId;
 
-  it("suspicion matches beliefs (Reginald→Archibald, Archibald→Gregory, Gregory→Victoria)", () => {
+  it("suspicion matches beliefs (Reginald→Archibald, Archibald→Gregory, Gregory's top suspect is the solution's murderer)", () => {
     expect(byId("reginald").beliefs.find((b) => b.id === "b-reginald-crane-did-it")?.isAccurate).toBe(false);
     expect(topSuspect("reginald")).toBe("archibald");
     expect(topSuspect("archibald")).toBe("gregory");

@@ -45,7 +45,7 @@ describe("CA-28 (r7 M1): no 'exposed lie, truth still locked' gap", () => {
     expect(gaps).toEqual([]);
   });
 
-  it("r7c R4: Victoria's 'together' lie breaks only on what cracks left-dining (no burned letter, no Gregory card)", () => {
+  it("r7c R4: the solution murderer's 'together' lie breaks only on what cracks left-dining (no burned letter, no Gregory card)", () => {
     const v = c.characters.find((x) => x.id === c.solution.murdererId)!;
     const lie = v.intendedLies.find((l) => l.id === "l-victoria-together")!;
     const left = v.secrets.find((s) => s.id === "s-victoria-left-dining")!.revealConditions!;
