@@ -171,7 +171,7 @@ describe("CASE_SOLUTION_<ID> env loader", () => {
       const prev = process.env.CASE_SOLUTION_BLACKWOOD;
       try {
         await cp(path.resolve("cases/blackwood"), path.join(tmp, "blackwood"), { recursive: true });
-        await unlink(path.join(tmp, "blackwood", "solution.json"));
+        await rm(path.join(tmp, "blackwood", "solution.json"), { force: true });
         process.env.CASE_SOLUTION_BLACKWOOD = raw.toString("base64");
         const c = await loadCase("blackwood", tmp);
         expect(c.solution).not.toHaveProperty("endings");
@@ -195,7 +195,7 @@ describe("CASE_SOLUTION_<ID> env loader", () => {
       const prev = process.env.CASE_SOLUTION_TALLYHO;
       try {
         await cp(path.resolve("cases/tallyho"), path.join(tmp, "tallyho"), { recursive: true });
-        await unlink(path.join(tmp, "tallyho", "solution.json"));
+        await rm(path.join(tmp, "tallyho", "solution.json"), { force: true });
         process.env.CASE_SOLUTION_TALLYHO = raw.toString("base64");
         const c = await loadCase("tallyho", tmp);
         expect(c.solution).not.toHaveProperty("endings");

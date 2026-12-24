@@ -8,7 +8,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rm, unlink, writeFile } from "no
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { loadCase, loadPlayableCase, validateCase } from "@/engine/case-loader";
+import { DEFAULT_CASES_DIR, loadCase, loadPlayableCase, validateCase } from "@/engine/case-loader";
 import { mergePrivate, resolvePrivateRoot } from "@/engine/case-private";
 import { handleInvestigate } from "@/engine/investigate-handler";
 import { getPublicCaseView } from "@/engine/public-view";
@@ -106,7 +106,7 @@ describe("mergePrivate (pure)", () => {
 
 describe("loader: private mirror", () => {
   it("merge absent: no mirror resolves for a non-default cases dir, and privateDir null loads exactly as before", async () => {
-    expect(resolvePrivateRoot(FIXTURES_DIR, FIXTURES_DIR)).toBeUndefined();
+    expect(resolvePrivateRoot(FIXTURES_DIR, DEFAULT_CASES_DIR)).toBeUndefined();
     const a = await validateCase(FIXTURE_ID, FIXTURES_DIR);
     const b = await validateCase(FIXTURE_ID, FIXTURES_DIR, { privateDir: null });
     expect(JSON.stringify(b)).toBe(JSON.stringify(a));
@@ -145,6 +145,22 @@ describe("loader: private mirror", () => {
     const ps = await readJson(path.join(priv, "solution.json"));
     await writeJson(path.join(priv, "solution.json"), { ...ps, explanation: "mirror copy" });
     expect((await loadCase(FIXTURE_ID, casesDir, { privateDir: mirrorRoot })).solution.explanation).toBe("mirror copy");
+  });
+
+  it("an invalid mirror solution leaves the case playable with accusations disabled, like an invalid local one", async () => {
+    for (const bad of ["{ not json", JSON.stringify({ murdererId: 42 })]) {
+      const { casesDir, mirrorRoot, priv } = await splitFixture();
+      await writeFile(path.join(priv, "solution.json"), bad);
+      const r = await validateCase(FIXTURE_ID, casesDir, { privateDir: mirrorRoot });
+      expect(r.data).toBeUndefined();
+      expect(r.issues.length).toBeGreaterThan(0);
+      expect(r.issues.map((i) => i.file)).toContain("private:solution.json");
+      // Like an invalid local solution: every issue is a solution-only one, so the case stays playable.
+      expect(r.issues.every((i) => i.file === "private:solution.json" || i.file === "solution.json")).toBe(true);
+      expect(r.playable).toBeDefined();
+      const playable = await loadPlayableCase(FIXTURE_ID, casesDir, { privateDir: mirrorRoot });
+      expect(playable.solution).toBeUndefined();
+    }
   });
 
   it("a private character file with no public twin is an error", async () => {

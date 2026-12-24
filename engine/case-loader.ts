@@ -55,7 +55,8 @@ export interface CaseValidationResult {
 }
 
 function isSolutionIssue(issue: CaseIssue): boolean {
-  return issue.file === "solution.json" || issue.file.startsWith("CASE_SOLUTION_");
+  // "private:solution.json": the private mirror's solution (case-split step 1) is a solution-only problem too.
+  return issue.file === "solution.json" || issue.file === "private:solution.json" || issue.file.startsWith("CASE_SOLUTION_");
 }
 
 function zodIssues(file: string, error: z.ZodError): CaseIssue[] {
