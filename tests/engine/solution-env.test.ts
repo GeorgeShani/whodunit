@@ -199,8 +199,15 @@ describe("CASE_SOLUTION_<ID> env loader", () => {
         await cp(path.resolve("cases/tallyho"), path.join(tmp, "tallyho"), { recursive: true });
         await rm(path.join(tmp, "tallyho", "solution.json"), { force: true });
         process.env.CASE_SOLUTION_TALLYHO = raw.toString("base64");
-        // The temp copy has no mirror of its own: point it at the real mirror, as the Blackwood copies do.
-        const c = await loadCase("tallyho", tmp, { privateDir: mirrorForCopies() });
+        // Greptile P2 (#134): a stand-in mirror with Tallyho's private data but no solution.json, so the mirror's
+        // solution (which wins over the env) cannot be read and the env payload is the only solution source.
+        const priv = path.join(tmp, "mirror");
+        await cp(path.join(mirrorForCopies()!, "cases", "tallyho"), path.join(priv, "cases", "tallyho"), { recursive: true });
+        await rm(path.join(priv, "cases", "tallyho", "solution.json"), { force: true });
+        const marker = "ENV_SOLUTION_MARKER_TALLYHO";
+        process.env.CASE_SOLUTION_TALLYHO = Buffer.from(JSON.stringify({ ...JSON.parse(raw.toString("utf8")), explanation: marker })).toString("base64");
+        const c = await loadCase("tallyho", tmp, { privateDir: priv });
+        expect(c.solution?.explanation).toBe(marker);
         expect(c.solution).not.toHaveProperty("endings");
         expect(c.endings?.correct).toBeDefined();
       } finally {

@@ -356,14 +356,16 @@ describe("hard failure for split cases (loader) and the health flag", () => {
       await expect(loader.validateCase("blackwood")).rejects.toThrow(/Private case data for "blackwood" is missing/);
       // Step 4: with tallyho listed too, its missing private data fails the same way.
       // A case not on the list is never refused for missing private data (it loads from the public files).
-      await expect(loader.validateCase("_placeholder")).resolves.toBeTruthy();
+      const ph = await loader.validateCase("_placeholder");
+      expect(ph.data ?? ph.playable).toBeTruthy();
     });
   });
 
   it("empty split list: a case not on the list loads as before even with no private data", async () => {
     await withRoot([], null, async (loader) => {
       // Not refused for missing private data: the public files are read as before.
-      await expect(loader.validateCase("_placeholder")).resolves.toBeTruthy();
+      const ph = await loader.validateCase("_placeholder");
+      expect(ph.data ?? ph.playable).toBeTruthy();
     });
   });
 
