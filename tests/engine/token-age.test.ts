@@ -141,7 +141,7 @@ describe("#39 accusation record and the cache backend", () => {
     try {
       const res = await health();
       expect(res.headers.get("cache-control")).toBe("no-store");
-      expect(await res.json()).toEqual({ ok: true, runtimeCache: "memory", db: "unconfigured" });
+      expect(await res.json()).toEqual({ ok: true, runtimeCache: "memory", db: "unconfigured", caseData: { blackwood: "public", tallyho: "public" } });
     } finally {
       if (prev !== undefined) process.env.DATABASE_URL = prev;
     }

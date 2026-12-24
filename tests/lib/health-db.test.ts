@@ -33,7 +33,7 @@ describe("GET /api/health", () => {
 
   it("unconfigured", async () => {
     delete process.env.DATABASE_URL;
-    expect(await get()).toEqual({ status: 200, body: { ok: true, runtimeCache: "memory", db: "unconfigured" }, cache: "no-store" });
+    expect(await get()).toEqual({ status: 200, body: { ok: true, runtimeCache: "memory", db: "unconfigured", caseData: { blackwood: "public", tallyho: "public" } }, cache: "no-store" });
   });
   it("unreachable (the real client against a closed port), still 200, and nothing about the URL", async () => {
     process.env.DATABASE_URL = "postgres://nobody@127.0.0.1:9/none";
@@ -45,7 +45,7 @@ describe("GET /api/health", () => {
     vi.resetModules();
     const execute = vi.fn(async () => [{ "?column?": 1 }]);
     vi.doMock("@/db/client", () => ({ getDb: () => ({ execute }), dbConfigured: () => true, closeDb: async () => {} }));
-    expect((await get()).body).toEqual({ ok: true, runtimeCache: "memory", db: "ok" });
+    expect((await get()).body).toEqual({ ok: true, runtimeCache: "memory", db: "ok", caseData: { blackwood: "public", tallyho: "public" } });
     expect(execute).toHaveBeenCalledTimes(1);
   });
 });
