@@ -8,13 +8,45 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { CasePresentation } from "@/components/game/CasePresentation";
 import { ManualContent } from "@/components/help/ManualContent";
-import { leadToastTopBelowMeters, NewLeadToast } from "@/components/progress/NewLeadToast";
+import { leadToastPlacement, leadToastTopBelowMeters, NewLeadToast } from "@/components/progress/NewLeadToast";
 import { SuspectSelect } from "@/components/characters/SuspectSelect";
 import { getManual } from "@/lib/how-to-play.server";
 import { loadCase } from "@/engine/case-loader";
 import { settingOf } from "@/engine/presentation";
 
 const text = (html: string) => html.replace(/<[^>]+>/g, "");
+
+describe("lead toast covers no controls, cards or text at any width", () => {
+  // 1280 suspects: default desktop spot 628-692 sits on the Gregory / Reginald cards (379-860).
+  const toast = { top: 628, bottom: 692, left: 512, right: 768 };
+  const cards = [
+    { top: 379, bottom: 841, left: 358, right: 628 },
+    { top: 399, bottom: 860, left: 652, right: 922 },
+    { top: 144, bottom: 204, left: 198, right: 653 }, // "PICK A SUSPECT!"
+    // ACCUSE and the CASE NOT READY stamp, so the spot just above the cards is not clear.
+    { top: 236, bottom: 294, left: 551, right: 729 },
+    { top: 301, bottom: 380, left: 592, right: 688 },
+  ];
+  const opts = { hudTop: 68, viewportBottom: 796 };
+  it("moves off the suspect cards to the clear spot above the title", () => {
+    expect(leadToastPlacement(toast, cards, opts)).toBe(72);
+  });
+  it("stays put when the default spot is clear", () => {
+    expect(leadToastPlacement(toast, [{ top: 80, bottom: 140, left: 612, right: 821 }], opts)).toBeNull();
+  });
+  it("picks the clear spot nearest the default", () => {
+    // Default 628-692 hits a band 600-700; below it (708) is nearer than above it (528) or the HUD.
+    expect(leadToastPlacement(toast, [{ top: 600, bottom: 700, left: 0, right: 1280 }], opts)).toBe(708);
+  });
+  it("phone interrogation: drops just below the stress meter", () => {
+    const phone = { top: 64, bottom: 94, left: 40, right: 335 };
+    expect(leadToastPlacement(phone, [
+      { top: 76, bottom: 128, left: 20, right: 148 },
+      // Back button and name, so the spot just above the meter is not clear.
+      { top: 12, bottom: 60, left: 12, right: 110 },
+    ], { hudTop: 64, viewportBottom: 663 })).toBe(136);
+  });
+});
 
 describe("#127 How to Play follows the case setting", () => {
   const manual = getManual();
