@@ -4,9 +4,9 @@
  * only has to judge the reply text. Also checks the example lines against the scenario's own forbidden phrases.
  */
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadCase } from "@/engine/case-loader";
+import { leakScenariosPath } from "../helpers/solution-source";
 import type { LoadedCase } from "@/engine/case-schema";
 import { CONFRONTATION_PRESSURE, testimonyToThrow } from "@/engine/confrontation";
 import { buildCharacterContext } from "@/engine/context-builder";
@@ -37,7 +37,7 @@ interface Scenario {
   forbiddenExamples: string[];
 }
 
-const file = JSON.parse(readFileSync(join(process.cwd(), "cases/blackwood/evals/leak-scenarios.json"), "utf8")) as { version: number; scenarios: Scenario[] };
+const file = JSON.parse(readFileSync(leakScenariosPath(), "utf8")) as { version: number; scenarios: Scenario[] };
 let c: LoadedCase;
 beforeAll(async () => {
   c = await loadCase("blackwood");
