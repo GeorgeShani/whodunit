@@ -108,7 +108,10 @@ describe("NewLeadToast (#37)", () => {
     expect(out).toContain("justify-center");
     expect(out).not.toContain("left-1/2");
     expect(out).not.toContain("-translate-x-1/2");
-    expect(out).not.toMatch(/top-\[|top-\d/); // bottom-anchored
+    expect(out).not.toMatch(/(?<!max-sm:)top-\[|(?<!max-sm:)top-\d/); // bottom-anchored from sm up
+    // Phones: docked under the HUD at the top instead, clear of clue text and the bottom controls.
+    expect(out).toContain("max-sm:top-[calc(var(--hud-top)+var(--hud-btn)+0.5rem)]");
+    expect(out).toContain("max-sm:bottom-auto");
     expect(out).toContain("safe-area-inset-bottom");
     expect(NEW_LEAD_TOAST_MS).toBeLessThanOrEqual(2200);
   });
