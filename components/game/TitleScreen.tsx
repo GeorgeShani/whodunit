@@ -22,6 +22,9 @@ export function TitleScreen({
   resumeNotice,
   onHowToPlay,
   nextCases = [],
+  saveCheckPending = false,
+  saveCheckFailed = false,
+  onRetrySave,
 }: {
   tagline: string;
   backdrop?: string;
@@ -42,7 +45,13 @@ export function TitleScreen({
   resumeNotice?: string;
   /** Opens the How to Play manual (absent: no button). */ onHowToPlay?: () => void;
   /** Phase 10 (3.8): cases this browser has opened by solving this one ("Next case: <title>"); absent until solved. */
-  nextCases?: UnlockLink[] }) {
+  nextCases?: UnlockLink[];
+  /** True while the title is still asking the cabinet whether a save exists. START CASE must wait. */
+  saveCheckPending?: boolean;
+  /** Resume timed out or failed while a save pointer is still on this browser. */
+  saveCheckFailed?: boolean;
+  onRetrySave?: () => void;
+}) {
   // #9: no endless sunburst spin or button pulse under prefers-reduced-motion.
   const reduced = useReducedMotion() ?? false;
   const [confirmNew, setConfirmNew] = useState(false);
@@ -53,6 +62,7 @@ export function TitleScreen({
     (onNewGame ?? onStart)();
   };
   const askOrStart = () => {
+    if (saveCheckPending) return;
     if (hasSave) setConfirmNew(true);
     else startNew();
   };
@@ -94,6 +104,26 @@ export function TitleScreen({
         >
           {tagline}
         </motion.p>
+        {saveCheckPending && (
+          <p
+            role="status"
+            aria-live="polite"
+            data-save-check
+            className="relative mt-4 max-w-xl rounded-2xl border-[3px] border-black bg-yellow-100 px-5 py-2 text-base italic text-ink shadow-[4px_4px_0_#000] max-sm:max-w-80 max-sm:text-sm short:mt-2 short:py-1"
+          >
+            Checking the cabinet for your case file…
+          </p>
+        )}
+        {saveCheckFailed && !saveCheckPending && (
+          <p
+            role="status"
+            aria-live="polite"
+            data-save-retry
+            className="relative mt-4 max-w-xl rounded-2xl border-[3px] border-black bg-yellow-100 px-5 py-2 text-base italic text-ink shadow-[4px_4px_0_#000] max-sm:max-w-80 max-sm:text-sm short:mt-2 short:py-1"
+          >
+            The cabinet is stuck, detective. Your case file is still here. Try again in a moment.
+          </p>
+        )}
         {hasSave && onContinue && resumeNotice && (
           <p
             role="status"
@@ -106,13 +136,30 @@ export function TitleScreen({
         )}
         {/* Phones held sideways: START and HOW TO PLAY share a row so both stay on screen. */}
         <div className="flex flex-col items-center short:mt-3 short:flex-row short:gap-4">
+        {saveCheckFailed && onRetrySave && (
+          <button
+            type="button"
+            data-save-retry-button
+            onClick={() => {
+              const audio = getAudio();
+              audio.unlock();
+              audio.play("ui_paper");
+              onRetrySave();
+            }}
+            className="relative mt-4 min-h-12 cursor-pointer rounded-full border-[3px] border-black bg-white px-6 py-2 font-display text-xl tracking-widest text-ink shadow-[4px_4px_0_#000] hover:bg-yellow-100"
+          >
+            Try the cabinet again
+          </button>
+        )}
         {hasSave && onContinue && (
           <motion.button
             type="button"
             data-continue
             data-start
             data-audit-target
+            disabled={saveCheckPending}
             onClick={() => {
+              if (saveCheckPending) return;
               const audio = getAudio();
               audio.unlock();
               audio.play("case_open");
@@ -135,7 +182,9 @@ export function TitleScreen({
           data-start={!hasSave ? true : undefined}
           data-new-game
           data-audit-target
+          disabled={saveCheckPending}
           onClick={() => {
+            if (saveCheckPending) return;
             const audio = getAudio();
             audio.unlock();
             audio.play(hasSave ? "ui_paper" : "case_open");
@@ -192,6 +241,9 @@ export function TitleScreen({
           </a>
         ))}
         {onHowToPlay && <FirstTimePrompt />}
+        <p data-save-note className="relative mt-4 max-w-md text-sm font-semibold text-yellow-100/90 max-sm:max-w-80 max-sm:text-xs short:mt-2">
+          Your progress is saved automatically in this browser for 30 days.
+        </p>
       </div>
     </main>
   );

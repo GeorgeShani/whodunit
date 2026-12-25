@@ -34,6 +34,7 @@ export async function CaseGame({ caseId }: { caseId: string }) {
       requires={unlock.requires}
       title={caseData.title}
       tagline={caseData.tagline}
+      caseId={caseData.id}
       {...(view.theme?.titleArt ?? view.backdrops.title ? { backdrop: view.theme?.titleArt ?? view.backdrops.title } : {})}
     >
       <Game view={view} manual={view.setting ? manualInSetting(getManual(), (line) => inSetting(line, view.setting)) : getManual()} unlock={unlock} />

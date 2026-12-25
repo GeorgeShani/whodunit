@@ -97,6 +97,9 @@ describe("numbers and labels the manual quotes match the engine", () => {
     expect(text).toContain(`${MAX_CONFRONTATION_TOTAL} confrontation exchanges`);
     expect(text).toContain("1 to 5");
     expect(text).toContain("1 to 3");
+    expect(text).toMatch(/saved automatically/i);
+    expect(text).toMatch(/this browser/i);
+    expect(text).toMatch(/30 days/);
     expect(HINT_COOLDOWN_TURNS).toBeGreaterThan(1); // "needs a few turns to recharge"
     const stress = manual.sections.find((s) => s.id === "stress-and-breakdowns")!;
     const table = stress.blocks.find((b) => b.type === "table")!;

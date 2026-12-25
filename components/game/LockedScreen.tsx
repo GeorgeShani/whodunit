@@ -1,15 +1,31 @@
 "use client";
 
+import { useRef, useState } from "react";
 import { backdropStyle } from "@/components/game/backdrop";
+import { useModal } from "@/components/ui/use-modal";
 import type { UnlockLink } from "./unlock";
 
 /**
  * Phase 10 (3.8): a case that is still sealed. A real, indexable teaser (title and tagline), the case it waits on,
- * and a way to go and play that one. No skip link (Q17 is open).
+ * and a way to go and play that one. A clearly secondary "open anyway" path (Q17) lets a returning player in
+ * without spoiling the case; Play stays the intended first step.
  */
-export function LockedScreen({ title, tagline, requires, backdrop }: { title: string; tagline: string; requires: UnlockLink[]; backdrop?: string }) {
+export function LockedScreen({
+  title,
+  tagline,
+  requires,
+  backdrop,
+  onOpenAnyway,
+}: {
+  title: string;
+  tagline: string;
+  requires: UnlockLink[];
+  backdrop?: string;
+  onOpenAnyway?: () => void;
+}) {
   const names = requires.map((r) => r.title);
   const list = names.length <= 1 ? (names[0] ?? "the first case") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  const [confirm, setConfirm] = useState(false);
   return (
     <main
       data-case-locked
@@ -44,6 +60,38 @@ export function LockedScreen({ title, tagline, requires, backdrop }: { title: st
           </a>
         ))}
       </div>
+      {onOpenAnyway && !confirm && (
+        <button
+          type="button"
+          data-locked-open-anyway
+          onClick={() => setConfirm(true)}
+          className="min-h-11 cursor-pointer rounded-full border-[3px] border-black bg-white px-5 py-1.5 font-display text-lg tracking-wide text-ink shadow-[3px_3px_0_#000] hover:bg-yellow-100"
+        >
+          I&apos;ve already solved {list} — open this case anyway
+        </button>
+      )}
+      {onOpenAnyway && confirm && <OpenAnywayConfirm list={list} onConfirm={onOpenAnyway} onCancel={() => setConfirm(false)} />}
     </main>
+  );
+}
+
+function OpenAnywayConfirm({ list, onConfirm, onCancel }: { list: string; onConfirm: () => void; onCancel: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useModal(ref, { onClose: onCancel });
+  return (
+    <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="open-anyway-title" data-open-anyway-confirm className="max-w-md rounded-2xl border-4 border-black bg-paper px-5 py-4 text-left text-ink shadow-[6px_6px_0_#000] max-sm:max-w-80">
+      <p id="open-anyway-title" className="font-display text-xl tracking-wide">Open this file anyway?</p>
+      <p className="mt-2 text-sm font-semibold leading-snug">
+        The usual path is to close {list} first. If you already did, on another device or after clearing this browser, you can open this case now. Nothing here gives the answer away.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" data-open-anyway-yes className="min-h-11 cursor-pointer rounded-full border-[3px] border-black bg-red-500 px-4 py-1.5 font-display text-lg tracking-wide text-white shadow-[3px_3px_0_#000] hover:bg-red-400" onClick={onConfirm}>
+          Open the case
+        </button>
+        <button type="button" data-open-anyway-no className="min-h-11 cursor-pointer rounded-full border-[3px] border-black bg-white px-4 py-1.5 font-display text-lg tracking-wide text-ink shadow-[3px_3px_0_#000] hover:bg-yellow-100" onClick={onCancel}>
+          Keep it sealed
+        </button>
+      </div>
+    </div>
   );
 }

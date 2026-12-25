@@ -24,6 +24,8 @@ Somebody's been murdered, the suspects are all lying about *something*, and the 
 5. **Follow your leads.** The Notebook's **🧭 Leads** tab lists the open questions in the case.
 6. **Accuse when the case is ready.** Name the killer, the weapon and the motive (and, if the form asks, whether anyone helped), and cite only the proof that backs it. You get **one** accusation, so make it count.
 
+Your progress is **saved automatically** in **this browser** for **30 days**. Another device, a private window, or clearing this browser will not find that file. Come back and tap **Continue case**.
+
 ---
 
 ## The goal

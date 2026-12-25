@@ -213,7 +213,8 @@ production, development or tests (`lib/test-outage.ts`).
 
 The client stores only `{ gameId, caseId }` in localStorage. A pre-deploy sessionStorage blob is migrated once. Dialogue
 transcripts are not restored. The title offers **Continue case**, and **New game** asks for confirmation when a file is
-already in progress.
+already in progress. START CASE waits until that resume check finishes, so an early click cannot orphan the save.
+Continue into an unfinished case shows a short "case restored" cue (notebook and progress kept; conversations start fresh).
 
 Code: `db/schema.ts`, `lib/saved-games.ts`, `lib/saved-session.ts`, `engine/resume-handler.ts`; migration
 `drizzle/0002_saved_games.sql` and `drizzle/0003_saved_games_throttle.sql`. Apply the migrations before deploying the code that writes the table (0003 is additive with defaults, so it is safe to apply ahead of the code). Row retention and

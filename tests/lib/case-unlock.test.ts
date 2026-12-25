@@ -10,7 +10,7 @@ import path from "node:path";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { EndScreen } from "@/components/ending/EndScreen";
 import { CaseGate } from "@/components/game/CaseGate";
 import { LockedScreen } from "@/components/game/LockedScreen";
@@ -32,6 +32,7 @@ const mem = () => {
 beforeEach(() => {
   resetSolvedMemory();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 describe("solved store", () => {
@@ -130,6 +131,7 @@ describe("gate, locked screen and next-case buttons", () => {
   let host: HTMLDivElement;
   let root: Root;
   beforeEach(() => {
+    vi.spyOn(Element.prototype, "getClientRects").mockImplementation(() => [{ width: 10, height: 10 }] as unknown as DOMRectList);
     host = document.createElement("div");
     document.body.appendChild(host);
     root = createRoot(host);
@@ -160,12 +162,100 @@ describe("gate, locked screen and next-case buttons", () => {
     expect(host.querySelector("[data-the-game]")).not.toBeNull();
     expect(host.querySelector("[data-case-locked]")).toBeNull();
   });
-  it("the locked screen names every required case and offers no skip link", () => {
+  it("the locked screen names every required case and keeps Play as the primary path", () => {
     const out = renderToStaticMarkup(
-      h(LockedScreen, { title: "Second", tagline: "T", requires: [...requires, { id: "b", title: "Case B", href: "/case/b" }] }),
+      h(LockedScreen, { title: "Second", tagline: "T", requires: [...requires, { id: "b", title: "Case B", href: "/case/b" }], onOpenAnyway: () => {} }),
     );
     expect(out).toContain("The First Case and Case B");
     expect(out.match(/<a /g)).toHaveLength(2);
+    expect(out).toContain("data-locked-open-anyway");
+  });
+  it("opening a sealed case anyway asks first, then mounts the game", () => {
+    act(() => root.render(gate(["first"])));
+    expect(host.querySelector("[data-case-locked]")).not.toBeNull();
+    act(() => host.querySelector<HTMLButtonElement>("[data-locked-open-anyway]")!.click());
+    expect(host.querySelector("[data-open-anyway-confirm]")).not.toBeNull();
+    expect(host.querySelector("[data-open-anyway-confirm]")?.contains(document.activeElement)).toBe(true);
+    expect(host.querySelector("[data-the-game]")).toBeNull();
+    act(() => host.querySelector<HTMLButtonElement>("[data-open-anyway-yes]")!.click());
+    expect(host.querySelector("[data-the-game]")).not.toBeNull();
+    expect(host.querySelector("[data-case-locked]")).toBeNull();
+  });
+  it("a Blackwood win already recorded for this browser's save unlocks the next case", async () => {
+    localStorage.setItem("whodunit:save:first", JSON.stringify({ v: 1, gameId: "gamewin01", caseId: "first" }));
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ closed: { outcome: "won" }, snapshot: { outcome: "won" }, stateToken: "t", gameId: "game-win-1" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await act(async () => {
+      root.render(gate(["first"]));
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(fetchMock).toHaveBeenCalled();
+    expect(host.querySelector("[data-the-game]")).not.toBeNull();
+    expect(readSolved().cases.first).toBeDefined();
+  });
+  it("a legacy session save of the required case is read once and can still unlock", async () => {
+    sessionStorage.setItem(
+      "whodunit:game:first",
+      JSON.stringify({
+        v: 1,
+        caseId: "first",
+        screen: "suspects",
+        activeId: null,
+        stateToken: "legacy-token",
+        conversations: {},
+        emotions: {},
+        evidence: [],
+        searched: [],
+        searchLines: {},
+        nextId: 0,
+      }),
+    );
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? "{}")) as { stateToken?: string };
+      expect(body.stateToken).toBe("legacy-token");
+      return new Response(JSON.stringify({ closed: { outcome: "won" }, snapshot: { outcome: "won" }, stateToken: "legacy-token", gameId: "gamewin01" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await act(async () => {
+      root.render(gate(["first"]));
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(fetchMock).toHaveBeenCalled();
+    expect(host.querySelector("[data-the-game]")).not.toBeNull();
+    expect(sessionStorage.getItem("whodunit:token:first")).toBe("legacy-token");
+  });
+  it("a stalled resume check falls through to the sealed screen", async () => {
+    localStorage.setItem("whodunit:save:first", JSON.stringify({ v: 1, gameId: "gamewin01", caseId: "first" }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init?: RequestInit) => new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" }))))),
+    );
+    vi.useFakeTimers();
+    await act(async () => {
+      root.render(gate(["first"]));
+    });
+    expect(host.querySelector("[data-case-gate-checking]")).not.toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(8_000);
+    });
+    expect(host.querySelector("[data-case-locked]")).not.toBeNull();
+    expect(host.querySelector("[data-the-game]")).toBeNull();
+    expect(localStorage.getItem("whodunit:save:first")).toContain("gamewin01");
+    vi.useRealTimers();
   });
   it("EndScreen: NEXT CASE only on a win and only with a next case; the title's Next case only when passed", () => {
     const next = [{ id: "second", title: "Second", href: "/case/second" }];
