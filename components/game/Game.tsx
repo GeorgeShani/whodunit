@@ -44,6 +44,7 @@ import { cabinetAhead, resumeNotice, swappedSnapshot, withNotice, type CabinetAh
 import { clearGame, clearSavePointer, isPublicProgress, loadSavePointer, resumedEvidence, readTokenFallback, writeSavePointer, writeTokenFallback } from "@/lib/game-session";
 import { bindQuietSave, createQuietSave } from "@/lib/quiet-save";
 import type { ResumeResponseBody, ResumeSnapshot } from "@/engine/resume-schema";
+import { CaseRestoredNotice } from "./CaseRestoredNotice";
 import { IntroScreen } from "./IntroScreen";
 import { TitleScreen } from "./TitleScreen";
 import { useCasePrefetch } from "./use-case-prefetch";
@@ -368,6 +369,8 @@ function GameMain({
   const [restored, setRestored] = useState(false);
   /** A resumable case file (pointer + a verified snapshot). Stays on the title until Continue. */
   const [pendingResume, setPendingResume] = useState<{ gameId: string; snapshot: ResumeSnapshot; token: string; closed?: ResumeResponseBody["closed"]; saveVersion?: number; offline?: boolean; notice?: string } | null>(null);
+  /** After Continue into an unfinished case: a short cue that the cabinet kept the notebook. */
+  const [caseRestored, setCaseRestored] = useState(false);
   const gameIdRef = useRef<string | undefined>(undefined);
   const quietSave = useRef(createQuietSave());
   const rememberGame = useCallback((id: string | undefined, token: string | undefined, meta?: { saveVersion?: number; offline?: boolean }) => {
@@ -901,12 +904,21 @@ function GameMain({
     setStress(snap.stress);
     setConfrontPair(snap.confront.pair);
     setConfrontStatus(snap.confront.status);
-    const closedBody = closed ?? (snap.outcome !== "pending" ? undefined : undefined);
     if (closed) {
       setResult(closed);
       if (closed.outcome === "won") setSolved(markSolved(caseId));
+    } else if (snap.outcome !== "pending") {
+      // Closed-games unreachable: still land on an ending the screen can show, with Play Again.
+      setResult({
+        outcome: snap.outcome,
+        ending: {
+          outcome: snap.outcome,
+          headline: snap.outcome === "won" ? "CASE CLOSED!" : "THE MURDERER ESCAPED!",
+          accusedId: "",
+          beats: [],
+        },
+      });
     }
-    void closedBody;
   }, [caseId, view.evidence]);
 
   useEffect(() => {
@@ -924,8 +936,10 @@ function GameMain({
     gameIdRef.current = pendingResume.gameId;
     rememberGame(pendingResume.gameId, pendingResume.token, { saveVersion: pendingResume.saveVersion, offline: pendingResume.offline });
     applySnapshot(pendingResume.snapshot, pendingResume.closed);
-    go(pendingResume.closed || pendingResume.snapshot.outcome !== "pending" ? "ending" : "suspects");
-    if (pendingResume.closed || pendingResume.snapshot.outcome !== "pending") setEndingPart("summary");
+    const finished = Boolean(pendingResume.closed) || pendingResume.snapshot.outcome !== "pending";
+    go(finished ? "ending" : "suspects");
+    if (finished) setEndingPart("summary");
+    else setCaseRestored(true);
   }, [pendingResume, applySnapshot, go, rememberGame]);
 
   const onNewGame = useCallback(() => {
@@ -943,6 +957,7 @@ function GameMain({
     setResult(null);
     setConfrontPair(null);
     setConfrontStatus({});
+    setCaseRestored(false);
     go("intro");
   }, [caseId, go, view.evidence]);
 
@@ -1031,10 +1046,19 @@ function GameMain({
         data-screen={screen}
       >
         {screen === "title" && (
-          <TitleScreen tagline={view.meta.tagline} backdrop={view.theme?.titleArt ?? view.backdrops.title} {...(view.theme?.logo ? { logo: view.theme.logo, logoAlt: view.meta.title } : {})} onStart={() => go("intro")} hasSave={pendingResume !== null} onContinue={onContinue} {...(pendingResume?.notice ? { resumeNotice: pendingResume.notice } : {})} onNewGame={onNewGame} {...(manual ? { onHowToPlay: openHelp } : {})} {...(openNext.length ? { nextCases: openNext } : {})} />
+          <TitleScreen tagline={view.meta.tagline} backdrop={view.theme?.titleArt ?? view.backdrops.title} {...(view.theme?.logo ? { logo: view.theme.logo, logoAlt: view.meta.title } : {})} onStart={() => { if (!restored) return; go("intro"); }} hasSave={pendingResume !== null} saveCheckPending={!restored} onContinue={onContinue} {...(pendingResume?.notice ? { resumeNotice: pendingResume.notice } : {})} onNewGame={() => { if (!restored) return; onNewGame(); }} {...(manual ? { onHowToPlay: openHelp } : {})} {...(openNext.length ? { nextCases: openNext } : {})} />
         )}
         {screen === "intro" && <IntroScreen view={view} onContinue={() => go("suspects")} />}
         {screen === "suspects" && (
+          <>
+          {caseRestored && (
+            <CaseRestoredNotice
+              clues={evidence.length}
+              testimonies={testimonies.length}
+              searched={searched.length}
+              onDismiss={() => setCaseRestored(false)}
+            />
+          )}
           <SuspectSelect
             backdrop={view.backdrops.suspects}
             suspects={view.suspects}
@@ -1062,6 +1086,7 @@ function GameMain({
               go("interrogation");
             }}
           />
+          </>
         )}
         {screen === "interrogation" && active && (
           <InterrogationScreen
@@ -1176,9 +1201,9 @@ function GameMain({
             onDone={showSummary}
           />
         )}
-        {screen === "ending" && result && endingPart === "summary" && (
+        {screen === "ending" && endingPart === "summary" && (
           <EndScreen
-            result={result}
+            result={result ?? { outcome: "lost" }}
             suspects={view.suspects}
             evidence={evidence}
             motives={view.motives}

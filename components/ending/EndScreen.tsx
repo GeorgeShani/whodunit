@@ -43,19 +43,26 @@ export function EndScreen({
   const heading = useRef<HTMLHeadingElement>(null);
   // Keyboard/screen-reader users land on the verdict when the cut-scene hands over.
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
-  if (!result.accusation || !result.ending) return null;
   const won = result.outcome === "won";
+  const headline = result.ending?.headline ?? (won ? "CASE CLOSED!" : "THE MURDERER ESCAPED!");
+  const accusation = result.accusation;
+  const accusedId = accusation?.murdererId ?? result.ending?.accusedId;
   // A loss carries no verdict or solution (#22): the player only sees what they named.
-  const rows = result.verdict
-    ? summaryRows({ accusation: result.accusation, verdict: result.verdict, solution: result.solution, evidence: result.evidence }, { suspects, evidence, motives }, true)
-    : [];
-  const named = {
-    murderer: suspects.find((x) => x.id === result.accusation!.murdererId)?.name ?? result.accusation.murdererId,
-    weapon: [...(result.evidence ?? []), ...evidence].find((e) => e.id === result.accusation!.weaponId)?.name ?? result.accusation.weaponId,
-    motive: motives.find((m) => m.id === result.accusation!.motiveId)?.label ?? result.accusation.motiveId,
-  };
+  const rows =
+    result.verdict && accusation
+      ? summaryRows({ accusation, verdict: result.verdict, solution: result.solution, evidence: result.evidence }, { suspects, evidence, motives }, true)
+      : [];
+  const named = accusation
+    ? {
+        murderer: suspects.find((x) => x.id === accusation.murdererId)?.name ?? accusation.murdererId,
+        weapon: [...(result.evidence ?? []), ...evidence].find((e) => e.id === accusation.weaponId)?.name ?? accusation.weaponId,
+        motive: motives.find((m) => m.id === accusation.motiveId)?.label ?? accusation.motiveId,
+      }
+    : accusedId
+      ? { murderer: suspects.find((x) => x.id === accusedId)?.name ?? accusedId, weapon: null, motive: null }
+      : null;
   const s = result.solution;
-  const confessions = citedConfessions(result.accusation, testimonies);
+  const confessions = citedConfessions(accusation, testimonies);
   return (
     <main
       className={`screen-scroll relative flex min-h-0 flex-1 flex-col items-center gap-5 px-4 py-8 short:py-4 ${
@@ -74,7 +81,7 @@ export function EndScreen({
         animate={reduced ? { opacity: 1 } : won ? { opacity: 1, y: [0, -30, 0, -10, 0], scale: 1 } : { opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.7 }}
       >
-        {result.ending.headline}
+        {headline}
       </motion.h1>
       {result.notice && (
         // The accusation was graded on the cabinet's file, not the tab's notes (stale, diverged, or moves made while
@@ -92,16 +99,25 @@ export function EndScreen({
         {won ? inSite("Justice is served, detective. The whole house is talking about you.") : "Your case didn't hold up. The case went unsolved."}
       </p>
 
+      {named && (
       <section aria-label="Your accusation" className="w-full max-w-3xl rounded-3xl border-4 border-black bg-paper p-4 text-ink shadow-[6px_6px_0_#000]">
         <h2 className="mb-2 font-display text-3xl tracking-wide">Your accusation</h2>
         {!result.verdict && (
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-base" data-named>
             <dt className="font-black uppercase text-neutral-600">Murderer</dt>
             <dd className="font-bold">{named.murderer}</dd>
-            <dt className="font-black uppercase text-neutral-600">Weapon</dt>
-            <dd className="font-bold">{named.weapon}</dd>
-            <dt className="font-black uppercase text-neutral-600">Motive</dt>
-            <dd className="font-bold">{named.motive}</dd>
+            {named.weapon && (
+              <>
+                <dt className="font-black uppercase text-neutral-600">Weapon</dt>
+                <dd className="font-bold">{named.weapon}</dd>
+              </>
+            )}
+            {named.motive && (
+              <>
+                <dt className="font-black uppercase text-neutral-600">Motive</dt>
+                <dd className="font-bold">{named.motive}</dd>
+              </>
+            )}
           </dl>
         )}
         <ul className="flex flex-col gap-2">
@@ -117,6 +133,7 @@ export function EndScreen({
           ))}
         </ul>
       </section>
+      )}
 
       {confessions.length > 0 && (
         <section aria-label="Confessions you cited" className="w-full max-w-3xl rounded-3xl border-4 border-black bg-sky-100 p-4 text-ink shadow-[6px_6px_0_#000]" data-cited-confessions>

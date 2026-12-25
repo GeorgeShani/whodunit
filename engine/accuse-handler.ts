@@ -114,7 +114,9 @@ interface AccuseDeps {
  * record missed). Same 409 "case_closed" as a cached replay. A WIN replays the win with the solution (it was earned
  * in this game); the accusation shown is the solution's, helper included (G1: without it a two-culprit win would
  * re-grade as "no one helped", a loss), since only the outcome, the accused and the helper are stored. A LOSS
- * carries the stored outcome and the accused's reaction only: no solution, no verdict, no cited clues.
+ * carries the stored outcome and the accused's reaction: no solution, no verdict. When the signed token still
+ * holds the original accusation (the usual cabinet save after a finished game), that accusation is returned too
+ * so Continue can show the ending screen. A stale pre-accusation token still omits it.
  */
 export function storedOutcomeBody(caseData: PlayableCase, game: GameState, stored: StoredClose, sentToken: string, env?: Env): AccuseResponseBody {
   const closed = { error: "case_closed", line: ACCUSE_LINES.caseClosed } as const;
@@ -135,13 +137,28 @@ export function storedOutcomeBody(caseData: PlayableCase, game: GameState, store
     game.phase = "resolved";
     return { ...verdictBody(caseData, game, accusation, env), ...closed };
   }
+  // Prefer the accusation still in the signed token (a finished game's save). A stored loss alone has only the accused.
+  const fromToken = game.accusation && caseData.characters.some((c) => c.id === game.accusation!.murdererId) ? game.accusation : null;
+  const accusedId = fromToken?.murdererId ?? stored.accusedId;
   // A game-over token must carry a full accusation (engine/state-token.ts), which a stored loss doesn't have, so the
   // token goes back exactly as sent: it can still never accuse again (every try lands here), and nothing is revealed.
-  if (!stored.accusedId || !caseData.characters.some((c) => c.id === stored.accusedId)) return { outcome: "lost", stateToken: sentToken, ...closed };
+  if (!accusedId || !caseData.characters.some((c) => c.id === accusedId)) return { outcome: "lost", stateToken: sentToken, ...closed };
   // The loss reaction is built from the accused alone: no weapon or clue of theirs is known, so none is flashed.
   // buildEnding still reads the solution internally; if it isn't at hand, fail closed with no ending beats.
-  if (!hasSolution(caseData)) return { outcome: "lost", stateToken: sentToken, ...closed };
-  const ending = buildEnding(caseData, { won: false }, { murdererId: stored.accusedId, weaponId: "", motiveId: "", keyEvidenceIds: [] });
+  if (!hasSolution(caseData)) return { outcome: "lost", ...(fromToken ? { accusation: fromToken } : {}), stateToken: sentToken, ...closed };
+  if (fromToken) {
+    const ending = buildEnding(caseData, { won: false }, fromToken);
+    return {
+      outcome: "lost",
+      accusation: fromToken,
+      ending,
+      evidence: endingEvidence(caseData, ending, undefined, fromToken),
+      investigation: lossFeedback(caseData, game, { keyEvidenceIds: fromToken.keyEvidenceIds, keyTestimonyIds: fromToken.keyTestimonyIds }),
+      stateToken: sentToken,
+      ...closed,
+    };
+  }
+  const ending = buildEnding(caseData, { won: false }, { murdererId: accusedId, weaponId: "", motiveId: "", keyEvidenceIds: [] });
   const bare = { ...ending, beats: ending.beats.map((b) => ({ ...b, evidenceIds: [] })) };
   return { outcome: "lost", ending: bare, stateToken: sentToken, ...closed };
 }
