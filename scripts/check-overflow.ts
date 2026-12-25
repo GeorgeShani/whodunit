@@ -23,7 +23,8 @@
  * CTA audit: the screen-bottom call to action ([data-cta-bar], intro and accuse) never overlaps text, at the first
  * view and at the end of scroll (the accuse form is reached via sessionStorage `whodunit:overflow-screen=accuse` (the in-progress save no longer restores a mid-game screen), so no gate is needed).
  * HUD audit: the mute toggle and the HOW TO PLAY pill keep at least 12px (16px from 640px wide) from the top and
- * right edges, 8px+ between each other, and overlap no control or heading on the top layer.
+ * right edges, 8px+ between each other, and overlap no control or heading on the top layer. After Continue, the
+ * case-restored notice must sit clear of that HUD, with its full text readable and a 44px dismiss control.
  *
  * Defaults: http://localhost:3000, /usr/bin/google-chrome (or $CHROME_PATH).
  * Exits 1 on any overflow sample. Interrogation talks to /api/interrogate, so
@@ -393,7 +394,12 @@ async function run(): Promise<number> {
           testimonies: [],
           emotions: {},
           stress: {},
-          progress: {},
+          progress: {
+            leads: [],
+            newLeadIds: [],
+            lockedLocationIds: [],
+            accuse: { unlocked: false, citeTestimony: false, checklist: { clues: { have: 0, need: 1 }, suspects: { have: 0, need: 1 }, secrets: { have: 0, need: 0 } } },
+          },
           confront: { pair: null, status: {} },
           outcome: "pending",
         },
@@ -415,6 +421,51 @@ async function run(): Promise<number> {
       await label(p, "title (new game confirm)");
       await p.locator("[data-new-game-confirm-no]").click({ force: true });
       await p.waitForSelector("[data-new-game-confirm]", { state: "detached", timeout: 5_000 });
+      // Continue lands on the suspects screen with the case-restored notice. The notice must sit
+      // below the HUD so How to Play / mute never cover its text, and it must not cover the header.
+      await p.locator("[data-continue]").click({ force: true });
+      await p.waitForSelector("[data-case-restored]", { timeout: 10_000 });
+      await wait(800);
+      await label(p, "suspects (case restored)");
+      await checkHud(p, "suspects (case restored)");
+      const noticeHud = (await p.evaluate(`
+        (() => {
+          const notice = document.querySelector("[data-case-restored]");
+          const mute = document.querySelector("[data-mute-toggle]");
+          const pill = document.querySelector('[data-help-button="fixed"]');
+          const title = document.querySelector("[data-screen=suspects] h1");
+          if (!notice) return ["no case restored notice"];
+          const n = notice.getBoundingClientRect();
+          const hit = (el) => {
+            if (!el) return false;
+            const r = el.getBoundingClientRect();
+            return Math.min(n.right, r.right) - Math.max(n.left, r.left) > 1 && Math.min(n.bottom, r.bottom) - Math.max(n.top, r.top) > 1;
+          };
+          const out = [];
+          if (hit(mute)) out.push("notice overlaps mute");
+          if (hit(pill)) out.push("notice overlaps how to play");
+          if (hit(title)) out.push("notice overlaps title");
+          const walker = document.createTreeWalker(notice, NodeFilter.SHOW_TEXT);
+          for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+            if (!t.textContent.trim()) continue;
+            const range = document.createRange();
+            range.selectNodeContents(t);
+            for (const r of range.getClientRects()) {
+              const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+              if (!el || (!notice.contains(el) && el !== notice)) out.push("notice text covered: " + t.textContent.trim().slice(0, 40));
+            }
+          }
+          const dismiss = document.querySelector("[data-case-restored-dismiss]");
+          if (dismiss) {
+            const d = dismiss.getBoundingClientRect();
+            if (d.width < 44 || d.height < 44) out.push("dismiss " + Math.round(d.width) + "x" + Math.round(d.height));
+          }
+          return out;
+        })()
+      `)) as string[];
+      for (const x of noticeHud) hudIssues.push(`${shotVp} suspects (case restored): ${x}`);
+      await p.locator("[data-case-restored-dismiss]").click({ force: true });
+      await p.waitForSelector("[data-case-restored]", { state: "detached", timeout: 5_000 });
       await ctx.unroute("**/api/resume");
       await p.evaluate((id) => {
         localStorage.removeItem(`whodunit:save:${id}`);

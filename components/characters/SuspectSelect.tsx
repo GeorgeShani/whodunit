@@ -6,6 +6,7 @@ import { StressMeter } from "@/components/stress/StressMeter";
 import { CartoonButton } from "@/components/game/CartoonButton";
 import { backdropStyle } from "@/components/game/backdrop";
 import { motion } from "framer-motion";
+import type { ReactNode } from "react";
 import type { PublicSuspect } from "@/engine/public-view";
 import type { Emotion } from "@/engine/types";
 import { EmotionBadge } from "./EmotionBadge";
@@ -25,6 +26,7 @@ export function SuspectSelect({
   backdrop,
   accuseReady = true,
   questioned,
+  restoredNotice,
 }: {
   suspects: PublicSuspect[];
   emotions: Record<string, Emotion>;
@@ -46,6 +48,8 @@ export function SuspectSelect({
   accuseReady?: boolean;
   /** "questioned n/need" badges (progress.questioned); absent when the case does not ask for it. */
   questioned?: { need: number; counts: Record<string, number> };
+  /** After Continue: the case-restored cue, placed below the HUD pad so the top-right buttons cannot cover it. */
+  restoredNotice?: ReactNode;
 }) {
   const L = suspectLayout(suspects.length);
   return (
@@ -56,6 +60,7 @@ export function SuspectSelect({
       style={backdropStyle(backdrop)}
     >
       <HudClear />
+      {restoredNotice}
       {/* Phones: back link (the mute toggle and the How to Play button own the top-right corner), then the title, then a two-button action bar. */}
       <div className={`${SCREEN_HEADER} max-w-6xl`}>
         <CartoonButton tone="white" onClick={onBack} aria-label="Back to the case file" className="order-1 min-h-12 shrink-0 text-base">

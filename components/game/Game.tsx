@@ -1067,15 +1067,6 @@ function GameMain({
         )}
         {screen === "intro" && <IntroScreen view={view} onContinue={() => go("suspects")} />}
         {screen === "suspects" && (
-          <>
-          {caseRestored && (
-            <CaseRestoredNotice
-              clues={evidence.length}
-              testimonies={testimonies.length}
-              searched={searched.length}
-              onDismiss={() => setCaseRestored(false)}
-            />
-          )}
           <SuspectSelect
             backdrop={view.backdrops.suspects}
             suspects={view.suspects}
@@ -1083,6 +1074,18 @@ function GameMain({
             onBack={() => go("intro")}
             onInvestigate={() => go("investigate")}
             onOpenNotebook={openNotebook}
+            {...(caseRestored
+              ? {
+                  restoredNotice: (
+                    <CaseRestoredNotice
+                      clues={evidence.length}
+                      testimonies={testimonies.length}
+                      searched={searched.length}
+                      onDismiss={() => setCaseRestored(false)}
+                    />
+                  ),
+                }
+              : {})}
             {...(evidence.length > 0
               ? {
                   onAccuse: () => {
@@ -1103,7 +1106,6 @@ function GameMain({
               go("interrogation");
             }}
           />
-          </>
         )}
         {screen === "interrogation" && active && (
           <InterrogationScreen
