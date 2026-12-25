@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { loadSavePointer, readTokenFallback } from "@/lib/game-session";
+import { loadSavePointer, readTokenFallback, writeTokenFallback } from "@/lib/game-session";
 import { isOpened, isUnlocked, markOpened, markSolved, readOpened, readSolved } from "@/lib/solved-store";
 import type { ResumeResponseBody } from "@/engine/resume-schema";
 import { LockedScreen } from "./LockedScreen";
 import type { UnlockLink } from "./unlock";
+
+/** How long the sealed-case gate waits on /api/resume before showing the locked screen. */
+export const GATE_RESUME_MS = 8_000;
 
 /**
  * Phase 10 (3.8): mounts the game only once this browser has solved every case in `unlockedBy`. The page is static,
@@ -46,30 +49,35 @@ export function CaseGate({
       setState("open");
       return;
     }
-    const needsCabinet = unlockedBy.some((id) => {
+    // loadSavePointer migrates (and deletes) a legacy session blob, so read each prerequisite once and keep the token.
+    const saves = unlockedBy.map((id) => {
       const { pointer, legacyToken } = loadSavePointer(id);
-      return Boolean(pointer || legacyToken || readTokenFallback(id));
+      if (legacyToken) writeTokenFallback(id, legacyToken);
+      return { id, pointer, leftover: legacyToken ?? readTokenFallback(id) };
     });
-    if (!needsCabinet) {
+    if (!saves.some((s) => s.pointer || s.leftover)) {
       setState("locked");
       return;
     }
     void (async () => {
-      for (const id of unlockedBy) {
-        const { pointer, legacyToken } = loadSavePointer(id);
-        const leftover = legacyToken ?? readTokenFallback(id);
-        if (!pointer && !leftover) continue;
+      for (const save of saves) {
+        if (!save.pointer && !save.leftover) continue;
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), GATE_RESUME_MS);
         try {
           const res = await fetch("/api/resume", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ caseId: id, ...(pointer ? { gameId: pointer.gameId } : {}), ...(leftover ? { stateToken: leftover } : {}) }),
+            body: JSON.stringify({ caseId: save.id, ...(save.pointer ? { gameId: save.pointer.gameId } : {}), ...(save.leftover ? { stateToken: save.leftover } : {}) }),
+            signal: ctrl.signal,
           });
           const json = (await res.json()) as ResumeResponseBody;
           if (cancelled) return;
-          if (res.ok && (json.closed?.outcome === "won" || json.snapshot?.outcome === "won")) markSolved(id);
+          if (res.ok && (json.closed?.outcome === "won" || json.snapshot?.outcome === "won")) markSolved(save.id);
         } catch {
-          /* cabinet stuck: stay locked unless they open anyway */
+          /* cabinet stuck or timed out: stay locked unless they open anyway */
+        } finally {
+          clearTimeout(timer);
         }
       }
       if (!cancelled) setState(openIfReady() ? "open" : "locked");

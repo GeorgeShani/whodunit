@@ -23,6 +23,8 @@ export function TitleScreen({
   onHowToPlay,
   nextCases = [],
   saveCheckPending = false,
+  saveCheckFailed = false,
+  onRetrySave,
 }: {
   tagline: string;
   backdrop?: string;
@@ -46,6 +48,9 @@ export function TitleScreen({
   nextCases?: UnlockLink[];
   /** True while the title is still asking the cabinet whether a save exists. START CASE must wait. */
   saveCheckPending?: boolean;
+  /** Resume timed out or failed while a save pointer is still on this browser. */
+  saveCheckFailed?: boolean;
+  onRetrySave?: () => void;
 }) {
   // #9: no endless sunburst spin or button pulse under prefers-reduced-motion.
   const reduced = useReducedMotion() ?? false;
@@ -109,6 +114,16 @@ export function TitleScreen({
             Checking the cabinet for your case file…
           </p>
         )}
+        {saveCheckFailed && !saveCheckPending && (
+          <p
+            role="status"
+            aria-live="polite"
+            data-save-retry
+            className="relative mt-4 max-w-xl rounded-2xl border-[3px] border-black bg-yellow-100 px-5 py-2 text-base italic text-ink shadow-[4px_4px_0_#000] max-sm:max-w-80 max-sm:text-sm short:mt-2 short:py-1"
+          >
+            The cabinet is stuck, detective. Your case file is still here. Try again in a moment.
+          </p>
+        )}
         {hasSave && onContinue && resumeNotice && (
           <p
             role="status"
@@ -121,6 +136,21 @@ export function TitleScreen({
         )}
         {/* Phones held sideways: START and HOW TO PLAY share a row so both stay on screen. */}
         <div className="flex flex-col items-center short:mt-3 short:flex-row short:gap-4">
+        {saveCheckFailed && onRetrySave && (
+          <button
+            type="button"
+            data-save-retry-button
+            onClick={() => {
+              const audio = getAudio();
+              audio.unlock();
+              audio.play("ui_paper");
+              onRetrySave();
+            }}
+            className="relative mt-4 min-h-12 cursor-pointer rounded-full border-[3px] border-black bg-white px-6 py-2 font-display text-xl tracking-widest text-ink shadow-[4px_4px_0_#000] hover:bg-yellow-100"
+          >
+            Try the cabinet again
+          </button>
+        )}
         {hasSave && onContinue && (
           <motion.button
             type="button"

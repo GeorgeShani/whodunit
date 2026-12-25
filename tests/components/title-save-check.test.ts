@@ -39,6 +39,32 @@ describe("title waits for the resume check", () => {
     expect(onStart).not.toHaveBeenCalled();
   });
 
+  it("a failed resume keeps New Game behind confirmation and offers a retry", () => {
+    const onStart = vi.fn();
+    const onNewGame = vi.fn();
+    const onRetrySave = vi.fn();
+    act(() =>
+      root.render(
+        h(TitleScreen, {
+          tagline: "A dark and stormy night.",
+          onStart,
+          onNewGame,
+          hasSave: true,
+          saveCheckPending: false,
+          saveCheckFailed: true,
+          onRetrySave,
+        }),
+      ),
+    );
+    expect(q("[data-save-retry]")?.textContent).toMatch(/still here/i);
+    act(() => q("[data-new-game]")!.click());
+    expect(onNewGame).not.toHaveBeenCalled();
+    expect(q("[data-new-game-confirm]")).not.toBeNull();
+    act(() => q("[data-save-retry-button]")!.click());
+    expect(onRetrySave).toHaveBeenCalledOnce();
+    expect(onStart).not.toHaveBeenCalled();
+  });
+
   it("START CASE works once the check finishes and there is no save", () => {
     const onStart = vi.fn();
     act(() => root.render(h(TitleScreen, { tagline: "A dark and stormy night.", onStart, saveCheckPending: false })));

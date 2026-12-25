@@ -32,6 +32,7 @@ const mem = () => {
 beforeEach(() => {
   resetSolvedMemory();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 describe("solved store", () => {
@@ -130,6 +131,7 @@ describe("gate, locked screen and next-case buttons", () => {
   let host: HTMLDivElement;
   let root: Root;
   beforeEach(() => {
+    vi.spyOn(Element.prototype, "getClientRects").mockImplementation(() => [{ width: 10, height: 10 }] as unknown as DOMRectList);
     host = document.createElement("div");
     document.body.appendChild(host);
     root = createRoot(host);
@@ -173,6 +175,7 @@ describe("gate, locked screen and next-case buttons", () => {
     expect(host.querySelector("[data-case-locked]")).not.toBeNull();
     act(() => host.querySelector<HTMLButtonElement>("[data-locked-open-anyway]")!.click());
     expect(host.querySelector("[data-open-anyway-confirm]")).not.toBeNull();
+    expect(host.querySelector("[data-open-anyway-confirm]")?.contains(document.activeElement)).toBe(true);
     expect(host.querySelector("[data-the-game]")).toBeNull();
     act(() => host.querySelector<HTMLButtonElement>("[data-open-anyway-yes]")!.click());
     expect(host.querySelector("[data-the-game]")).not.toBeNull();
@@ -197,6 +200,62 @@ describe("gate, locked screen and next-case buttons", () => {
     expect(fetchMock).toHaveBeenCalled();
     expect(host.querySelector("[data-the-game]")).not.toBeNull();
     expect(readSolved().cases.first).toBeDefined();
+  });
+  it("a legacy session save of the required case is read once and can still unlock", async () => {
+    sessionStorage.setItem(
+      "whodunit:game:first",
+      JSON.stringify({
+        v: 1,
+        caseId: "first",
+        screen: "suspects",
+        activeId: null,
+        stateToken: "legacy-token",
+        conversations: {},
+        emotions: {},
+        evidence: [],
+        searched: [],
+        searchLines: {},
+        nextId: 0,
+      }),
+    );
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? "{}")) as { stateToken?: string };
+      expect(body.stateToken).toBe("legacy-token");
+      return new Response(JSON.stringify({ closed: { outcome: "won" }, snapshot: { outcome: "won" }, stateToken: "legacy-token", gameId: "gamewin01" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await act(async () => {
+      root.render(gate(["first"]));
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(fetchMock).toHaveBeenCalled();
+    expect(host.querySelector("[data-the-game]")).not.toBeNull();
+    expect(sessionStorage.getItem("whodunit:token:first")).toBe("legacy-token");
+  });
+  it("a stalled resume check falls through to the sealed screen", async () => {
+    localStorage.setItem("whodunit:save:first", JSON.stringify({ v: 1, gameId: "gamewin01", caseId: "first" }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init?: RequestInit) => new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" }))))),
+    );
+    vi.useFakeTimers();
+    await act(async () => {
+      root.render(gate(["first"]));
+    });
+    expect(host.querySelector("[data-case-gate-checking]")).not.toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(8_000);
+    });
+    expect(host.querySelector("[data-case-locked]")).not.toBeNull();
+    expect(host.querySelector("[data-the-game]")).toBeNull();
+    expect(localStorage.getItem("whodunit:save:first")).toContain("gamewin01");
+    vi.useRealTimers();
   });
   it("EndScreen: NEXT CASE only on a win and only with a next case; the title's Next case only when passed", () => {
     const next = [{ id: "second", title: "Second", href: "/case/second" }];

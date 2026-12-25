@@ -369,6 +369,10 @@ function GameMain({
   const [restored, setRestored] = useState(false);
   /** A resumable case file (pointer + a verified snapshot). Stays on the title until Continue. */
   const [pendingResume, setPendingResume] = useState<{ gameId: string; snapshot: ResumeSnapshot; token: string; closed?: ResumeResponseBody["closed"]; saveVersion?: number; offline?: boolean; notice?: string } | null>(null);
+  /** A save pointer exists even if resume failed: New Game must still confirm, so START cannot orphan it. */
+  const [saveHeld, setSaveHeld] = useState(false);
+  const [resumeFailed, setResumeFailed] = useState(false);
+  const [resumeTick, setResumeTick] = useState(0);
   /** After Continue into an unfinished case: a short cue that the cabinet kept the notebook. */
   const [caseRestored, setCaseRestored] = useState(false);
   const gameIdRef = useRef<string | undefined>(undefined);
@@ -442,17 +446,24 @@ function GameMain({
   useEffect(() => {
     let cancelled = false;
     const { pointer, legacyToken } = loadSavePointer(caseId);
+    if (legacyToken) writeTokenFallback(caseId, legacyToken);
     const leftover = legacyToken ?? readTokenFallback(caseId);
     if (!pointer && !leftover) {
+      setSaveHeld(false);
+      setResumeFailed(false);
       setRestored(true);
       return;
     }
+    setSaveHeld(true);
     void (async () => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8_000);
       try {
         const res = await fetch("/api/resume", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ caseId, ...(pointer ? { gameId: pointer.gameId } : {}), ...(leftover ? { stateToken: leftover } : {}) }),
+          signal: ctrl.signal,
         });
         const json = (await res.json()) as ResumeResponseBody;
         if (cancelled) return;
@@ -463,18 +474,22 @@ function GameMain({
           writeTokenFallback(caseId, json.stateToken);
           const notice = resumeNotice(json);
           setPendingResume({ gameId: json.gameId, snapshot: json.snapshot, token: json.stateToken, closed: json.closed, saveVersion: json.saveVersion, offline: json.offline, ...(notice ? { notice } : {}) });
+          setResumeFailed(false);
+        } else {
+          setResumeFailed(true);
         }
       } catch {
-        /* cabinet stuck and no usable leftover: stay on the title with no Continue */
+        /* cabinet stuck or timed out: keep the save pointer and offer a retry */
+        if (!cancelled) setResumeFailed(true);
       } finally {
+        clearTimeout(timer);
         if (!cancelled) setRestored(true);
       }
     })();
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
-  }, []);
+  }, [caseId, resumeTick]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   // Overflow audit only: scripts/check-overflow.ts sets this key so it can open the accuse
@@ -948,6 +963,8 @@ function GameMain({
     stateToken.current = undefined;
     gameIdRef.current = undefined;
     setPendingResume(null);
+    setSaveHeld(false);
+    setResumeFailed(false);
     setConversations({});
     setEvidence(view.evidence);
     setTestimonies([]);
@@ -1046,7 +1063,7 @@ function GameMain({
         data-screen={screen}
       >
         {screen === "title" && (
-          <TitleScreen tagline={view.meta.tagline} backdrop={view.theme?.titleArt ?? view.backdrops.title} {...(view.theme?.logo ? { logo: view.theme.logo, logoAlt: view.meta.title } : {})} onStart={() => { if (!restored) return; go("intro"); }} hasSave={pendingResume !== null} saveCheckPending={!restored} onContinue={onContinue} {...(pendingResume?.notice ? { resumeNotice: pendingResume.notice } : {})} onNewGame={() => { if (!restored) return; onNewGame(); }} {...(manual ? { onHowToPlay: openHelp } : {})} {...(openNext.length ? { nextCases: openNext } : {})} />
+          <TitleScreen tagline={view.meta.tagline} backdrop={view.theme?.titleArt ?? view.backdrops.title} {...(view.theme?.logo ? { logo: view.theme.logo, logoAlt: view.meta.title } : {})} onStart={() => { if (!restored || saveHeld) return; go("intro"); }} hasSave={pendingResume !== null || saveHeld} saveCheckPending={!restored} saveCheckFailed={resumeFailed} onRetrySave={() => { setRestored(false); setResumeFailed(false); setResumeTick((n) => n + 1); }} {...(pendingResume ? { onContinue } : {})} {...(pendingResume?.notice ? { resumeNotice: pendingResume.notice } : {})} onNewGame={() => { if (!restored) return; onNewGame(); }} {...(manual ? { onHowToPlay: openHelp } : {})} {...(openNext.length ? { nextCases: openNext } : {})} />
         )}
         {screen === "intro" && <IntroScreen view={view} onContinue={() => go("suspects")} />}
         {screen === "suspects" && (
